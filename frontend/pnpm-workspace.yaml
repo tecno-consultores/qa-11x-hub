@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@sinfallas/*'
+allowBuilds:
+  esbuild: true
+  playwright: true
+  '@playwright/test': true
+  vue-demi: false

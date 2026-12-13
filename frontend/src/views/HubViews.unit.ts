@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import * as apiClient from '@/services/apiClient';
+import { useSessionStore } from '@/stores/session';
+import type {
+  AuditLogEntry,
+  ChainVerifyStatus,
+  DashboardSummary,
+  RepositoryDetail,
+} from '@/types/hub';
+import DashboardView from '@/views/DashboardView.vue';
+import RepoDetailView from '@/views/RepoDetailView.vue';
+
+const SUMMARY: DashboardSummary = {
+  tenant_slug: 'tecno-alpha',
+  tenant_name: 'Tecno Alpha',
+  viewer_role: 'owner',
+  latest_qa11x_version: '3.20.0',
+  total_repositories: 1,
+  merge_ready_count: 1,
+  merge_ready_pct: 100,
+  tier_distribution: { starter: 0, standard: 0, enterprise: 1 },
+  sarif_critical_total: 0,
+  sarif_high_total: 1,
+  sarif_medium_total: 0,
+  active_suppressions_total: 1,
+  version_drift_count: 0,
+  fleet_drift_count: 0,
+  verified_hmac_count: 1,
+};
+
+const DETAIL: RepositoryDetail = {
+  repository: {
+    repository_id: 'repo-1',
+    slug: 'tecno-consultores/qa-11x-hub',
+    display_name: 'QA-11X Hub',
+    declared_tier: 'enterprise',
+    qa11x_version: '3.20.0',
+    version_drift: false,
+    hmac_configured: true,
+    fleet_lock_sha256: 'a'.repeat(64),
+    fleet_version: '3.20.0',
+    fleet_drift_count: 0,
+    latest_verdict: 'APTO PARA MERGE',
+    latest_risk_level: 'BAJO',
+    latest_signature_status: 'VERIFIED_HMAC',
+    latest_line_coverage_pct: 98.5,
+    latest_branch_coverage_pct: 96.0,
+    latest_attestation_at: '2026-12-13T12:00:00Z',
+    latest_git_head_sha: 'a'.repeat(40),
+    latest_sarif_critical: 0,
+    latest_sarif_high: 1,
+    latest_sarif_medium: 0,
+    latest_sarif_low: 0,
+    latest_suppression_count: 1,
+  },
+  attestations: [
+    {
+      id: 'att-1',
+      generated_at_utc: '2026-12-13T12:00:00Z',
+      git_head_sha: 'a'.repeat(40),
+      verdict: 'APTO PARA MERGE',
+      risk_level: 'BAJO',
+      signature_status: 'VERIFIED_HMAC',
+      line_coverage_pct: 98.5,
+      branch_coverage_pct: 96.0,
+      release_gate_decision: 'GO',
+      breaker_blocked: false,
+      qa_evidence_stages: ['lint', 'unit'],
+      blocking_reasons: [],
+    },
+  ],
+  sarif_reports: [
+    {
+      id: 'sarif-1',
+      created_at: '2026-12-13T12:01:00Z',
+      tool_name: 'qa-11x-audit',
+      critical_count: 0,
+      high_count: 1,
+      medium_count: 0,
+      low_count: 0,
+      suppression_count: 1,
+      rules_summary: [],
+    },
+  ],
+};
+
+const CHAIN: ChainVerifyStatus = {
+  valid: true,
+  checked_entries: 4,
+  latest_seq_num: 4,
+  latest_hash: 'f'.repeat(64),
+  broken_seq_num: null,
+  reason: null,
+};
+
+const AUDIT_LOGS: AuditLogEntry[] = [
+  {
+    id: 'aud-1',
+    seq_num: 1,
+    actor_name: 'alpha-owner',
+    actor_role: 'owner',
+    resource_name: 'tecno-consultores/qa-11x-hub',
+    action: 'attestation.ingest',
+    outcome: 'ACCEPTED',
+    details: {},
+    prev_hash: '0'.repeat(64),
+    entry_hash: 'f'.repeat(64),
+    created_at: '2026-12-13T12:00:00Z',
+  },
+];
+
+describe('DashboardView and RepoDetailView', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('handles dual refresh, navigation, and timer cleanup', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useSessionStore();
+    store.apiToken = 'fake-view-token-123456';
+    store.summary = SUMMARY;
+    store.repositories = [DETAIL.repository];
+    store.wormStatus = CHAIN;
+
+    const refreshSpy = vi.spyOn(store, 'refreshPosture').mockResolvedValue();
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', name: 'dashboard', component: DashboardView },
+        {
+          path: '/repositories/:repoId',
+          name: 'repo-detail',
+          component: RepoDetailView,
+          props: true,
+        },
+      ],
+    });
+    await router.push('/');
+    await router.isReady();
+
+    const wrapper = mount(DashboardView, { global: { plugins: [pinia, router] } });
+    const refreshBtn = wrapper.findAll('button').find((b) => b.text().includes('Refrescar'));
+    await refreshBtn?.trigger('click');
+    expect(refreshSpy).toHaveBeenCalledWith(true);
+
+    vi.advanceTimersByTime(60_000);
+    expect(refreshSpy).toHaveBeenCalledWith(false);
+
+    await wrapper.find('.repo-link-btn').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('repo-detail');
+
+    refreshSpy.mockRejectedValueOnce(new Error('Down'));
+    await refreshBtn?.trigger('click');
+    wrapper.unmount();
+  });
+
+  it('handles compliance JSON/CSV exports and degraded errors', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useSessionStore();
+    store.apiToken = 'fake-view-token-123456';
+    store.summary = SUMMARY;
+    store.repositories = [DETAIL.repository];
+    store.wormStatus = CHAIN;
+
+    vi.spyOn(apiClient, 'downloadComplianceExport').mockResolvedValue({
+      filename: 'qa-11x-compliance.json',
+      blob: new Blob(['{}'], { type: 'application/json' }),
+    });
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn(() => 'blob:mock'),
+      revokeObjectURL: vi.fn(),
+    });
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', name: 'dashboard', component: DashboardView }],
+    });
+    await router.push('/');
+    await router.isReady();
+
+    const wrapper = mount(DashboardView, { global: { plugins: [pinia, router] } });
+    const jsonBtn = wrapper.findAll('button').find((b) => b.text().includes('Exportar JSON'));
+    await jsonBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('qa-11x-compliance.json');
+
+    vi.spyOn(apiClient, 'downloadComplianceExport').mockRejectedValueOnce(
+      new Error('Export denied')
+    );
+    const csvBtn = wrapper.findAll('button').find((b) => b.text().includes('Exportar CSV'));
+    await csvBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Export denied');
+
+    store.errorMessage = 'Degraded state';
+    store.lastRefreshedUtc = '2026-12-13T12:00:00Z';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[role="alert"]').text()).toContain('Degraded state');
+
+    vi.spyOn(apiClient, 'downloadComplianceExport').mockRejectedValueOnce('non-error');
+    await csvBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Error exportando cumplimiento.');
+
+    store.apiToken = null;
+    await jsonBtn?.trigger('click');
+    wrapper.unmount();
+  });
+
+  it('loads RepoDetailView attestations, SARIF, WORM chain, back nav, and error handling', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useSessionStore();
+    store.apiToken = 'fake-detail-token-12345';
+
+    vi.spyOn(apiClient, 'fetchRepositoryDetail').mockResolvedValue(DETAIL);
+    vi.spyOn(apiClient, 'fetchWormVerifyChain').mockResolvedValue(CHAIN);
+    vi.spyOn(apiClient, 'fetchAuditLog').mockResolvedValue(AUDIT_LOGS);
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', name: 'dashboard', component: { template: '<div>Home</div>' } },
+        {
+          path: '/repositories/:repoId',
+          name: 'repo-detail',
+          component: RepoDetailView,
+          props: true,
+        },
+      ],
+    });
+    await router.push('/repositories/repo-1');
+    await router.isReady();
+
+    const wrapper = mount(RepoDetailView, {
+      props: { repoId: 'repo-1' },
+      global: { plugins: [pinia, router] },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('tecno-consultores/qa-11x-hub');
+    expect(wrapper.text()).toContain('ÍNTEGRA');
+    expect(wrapper.text()).toContain('qa-11x-audit');
+    expect(wrapper.text()).toContain('alpha-owner');
+
+    const refreshBtn = wrapper.findAll('button').find((b) => b.text().includes('Refrescar'));
+    vi.spyOn(apiClient, 'fetchRepositoryDetail').mockRejectedValueOnce(new Error('Repo 404'));
+    await refreshBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toContain('Repo 404');
+
+    const backBtn = wrapper.findAll('button').find((b) => b.text().includes('Volver'));
+    await backBtn?.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/');
+  });
+
+  it('handles RepoDetailView empty/tampered states, non-Error catch, and unauthenticated guard', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useSessionStore();
+    store.apiToken = null;
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', name: 'dashboard', component: { template: '<div>Home</div>' } },
+        {
+          path: '/repositories/:repoId',
+          name: 'repo-detail',
+          component: RepoDetailView,
+          props: true,
+        },
+      ],
+    });
+    await router.push('/repositories/repo-empty');
+    await router.isReady();
+
+    // Unauthenticated guard exits early without API calls
+    const unauthWrapper = mount(RepoDetailView, {
+      props: { repoId: 'repo-empty' },
+      global: { plugins: [pinia, router] },
+    });
+    await flushPromises();
+    expect(unauthWrapper.find('h1').exists()).toBe(false);
+
+    // Empty lists + broken WORM chain + non-Error refresh failure
+    store.apiToken = 'fake-detail-token-99999';
+    vi.spyOn(apiClient, 'fetchRepositoryDetail').mockResolvedValueOnce({
+      repository: DETAIL.repository,
+      attestations: [],
+      sarif_reports: [],
+    });
+    vi.spyOn(apiClient, 'fetchWormVerifyChain').mockResolvedValueOnce({
+      valid: false,
+      checked_entries: 1,
+      latest_seq_num: 1,
+      latest_hash: null,
+      broken_seq_num: 1,
+      reason: 'Tampered',
+    });
+    vi.spyOn(apiClient, 'fetchAuditLog').mockResolvedValueOnce([]);
+
+    const emptyWrapper = mount(RepoDetailView, {
+      props: { repoId: 'repo-empty' },
+      global: { plugins: [pinia, router] },
+    });
+    await flushPromises();
+    expect(emptyWrapper.text()).toContain('VERIFICACIÓN FALLIDA');
+    expect(emptyWrapper.text()).toContain('Sin atestaciones ingeridas');
+    expect(emptyWrapper.text()).toContain('Sin reportes SARIF');
+    expect(emptyWrapper.text()).toContain('Sin eventos WORM');
+
+    vi.spyOn(apiClient, 'fetchRepositoryDetail').mockRejectedValueOnce('raw-failure');
+    const refreshBtn = emptyWrapper.findAll('button').find((b) => b.text().includes('Refrescar'));
+    await refreshBtn?.trigger('click');
+    await flushPromises();
+    expect(emptyWrapper.find('[role="alert"]').text()).toContain('No fue posible cargar');
+  });
+});

@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+# Local self-hosted Docker Compose runtime stack for qa-11x-hub (Rule Zero / 127.0.0.1 bound).
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:d3244e8ce3f165ee3c93d9c4a4b1d0fe48b3a89e2287b717fdcbbde92d405065
+    hostname: postgres
+    pull_policy: if_not_present
+    mem_limit: 1g
+    restart: "no"
+    cpus: "${QA_CPU_LIMIT:-2.0}"
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-qa_hub_db}"
+      POSTGRES_USER: "${POSTGRES_USER:-hub_migrator}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-placeholder_migrator_password_change_me}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./backend/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hub_migrator} -d ${POSTGRES_DB:-qa_hub_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keydb:
+    image: eqalpha/keydb@sha256:6537505c42355ca1f571276bddf83f5b750f760f07b2a185a676481791e388ac
+    hostname: keydb
+    pull_policy: if_not_present
+    mem_limit: 384m
+    restart: "no"
+    cpus: "${QA_CPU_LIMIT:-1.0}"
+    pids_limit: 256
+    user: "999:999"
+    read_only: true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=32M,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    command: >
+      keydb-server
+      --server-threads 2
+      --appendonly no
+      --save ""
+      --dir /tmp
+      --maxmemory 256mb
+      --maxmemory-policy volatile-lru
+      --rename-command CONFIG ""
+      --rename-command DEBUG ""
+      --rename-command SHUTDOWN ""
+      --rename-command SLAVEOF ""
+      --rename-command REPLICAOF ""
+      --rename-command FLUSHALL ""
+      --rename-command FLUSHDB ""
+    healthcheck:
+      test: ["CMD-SHELL", "keydb-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    hostname: api
+    mem_limit: 1g
+    restart: "no"
+    cpus: "${QA_CPU_LIMIT:-2.0}"
+    pids_limit: 256
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64M,noexec,nosuid,nodev
+    environment:
+      APP_ENV: "${APP_ENV:-development}"
+      DATABASE_URL: "${DATABASE_URL:-postgresql+asyncpg://app_runtime_user:app_password@postgres:5432/qa_hub_db}"
+      MIGRATION_DATABASE_URL: "${MIGRATION_DATABASE_URL:-postgresql+asyncpg://hub_migrator:placeholder_migrator_password_change_me@postgres:5432/qa_hub_db}"
+      REDIS_URL: "${REDIS_URL:-redis://keydb:6379/0}"
+      HUB_VAULT_KEY: "${HUB_VAULT_KEY:-cGxhY2Vob2xkZXItdmF1bHQta2V5LTMyLWJ5dGVzISE=}"
+      HUB_VAULT_KEY_ID: "${HUB_VAULT_KEY_ID:-v1}"
+      HUB_VAULT_PREVIOUS_KEYS: "${HUB_VAULT_PREVIOUS_KEYS:-{}}"
+      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.20.0}"
+      HUB_BOOTSTRAP_TENANT_SLUG: "${HUB_BOOTSTRAP_TENANT_SLUG:-}"
+      HUB_BOOTSTRAP_TENANT_NAME: "${HUB_BOOTSTRAP_TENANT_NAME:-}"
+      HUB_BOOTSTRAP_OWNER_TOKEN: "${HUB_BOOTSTRAP_OWNER_TOKEN:-}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keydb:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HUB_API_PORT:-8000}:8000"
+    command: >
+      sh -c 'DATABASE_URL="$$MIGRATION_DATABASE_URL" alembic upgrade head &&
+      python3 -m qa_hub.bootstrap &&
+      exec uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000'
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    hostname: frontend
+    mem_limit: 512m
+    restart: "no"
+    cpus: "${QA_CPU_LIMIT:-1.0}"
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HUB_UI_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

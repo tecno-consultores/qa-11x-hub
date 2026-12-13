@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+
+# QA-11X Ephemeral & Governance Hygiene
+.agents/ACTIVE_TASK.md
+.agents/.qa-evidence.json
+.agents/.qa-11x-version
+.agents/.cache/
+.agents/backups/
+.agents/proposals/
+.agents/artifacts/
+.agents/tmp/
+.agents/mcp_config.json
+graphify-out/
+*.11x-backup
+*.11x-incoming
+.agents/**/*.bak
+
+# Local Secrets (never committed)
+.env
+.env.*
+!.env.example
+
+# Python / FastAPI Caches & Coverage
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.mutmut-cache/
+.coverage
+.coverage.*
+backend/htmlcov/
+backend/reports/
+backend/coverage.xml
+/coverage.xml
+*.egg-info/
+
+# Frontend / Node / Vue 3 Caches & Reports
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+frontend/.eslintcache
+frontend/.stryker-tmp/
+frontend/coverage/
+playwright-report/
+frontend/playwright-report/
+frontend/test-results/
+frontend/reports/
+
+# Karate / Bash / Security Scanner Reports
+target/karate-reports/
+backend/target/karate-reports/
+frontend/target/karate-reports/
+/reports/
+.trivycache/
+.bats-battery/
+coverage_report/

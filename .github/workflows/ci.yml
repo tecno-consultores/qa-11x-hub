@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+# Test-only CI workflow (QA-GIT-GATE-01: zero remote deployment, zero automated git push).
+
+name: QA-11X Hub CI (Tests & Linters Only)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  qa-lint-and-unit:
+    name: Rule Zero Lint, Unit & Bash QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run serialized Rule Zero linters (Backend, Frontend, Bash)
+        run: make qa-lint
+
+      - name: Run serialized Rule Zero unit suites (>= 95% coverage)
+        run: make qa-unit
+
+  qa-integration-bdd-e2e:
+    name: PG17 RLS/WORM Integration, Karate BDD & Playwright Axe E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    needs:
+      - qa-lint-and-unit
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run Alembic parity & real PostgreSQL 17 RLS/WORM integration tests
+        run: make qa-integration
+
+      - name: Run Karate Labs HTTP/OSHP/Idempotency black-box contracts
+        run: make qa-bdd
+
+      - name: Run Playwright Screenplay & Axe WCAG 2.1 AA E2E suite
+        run: make qa-e2e

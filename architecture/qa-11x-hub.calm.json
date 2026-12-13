@@ -1,0 +1,314 @@
+{
+  "$schema": "https://calm.finos.org/release/1.2/meta/calm.json",
+  "metadata": [
+    {
+      "qa-11x": {
+        "standard": "QA-11X v3.20",
+        "version": "0.1.0",
+        "project": "qa-11x-hub",
+        "tier": "enterprise",
+        "owner": "Tecno Consultores"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "unique-id": "hub-frontend-vue3",
+      "node-type": "service",
+      "name": "QA-11X Hub Frontend (Vue 3 + Nginx Unprivileged)",
+      "description": "Vue 3 TypeScript executive governance dashboard served by nginxinc/nginx-unprivileged with strict OWASP OSHP headers, dark/light WCAG 2.1 AA parity, and zero v-html.",
+      "interfaces": [
+        {
+          "unique-id": "ui-http-8080"
+        },
+        {
+          "unique-id": "ui-api-proxy"
+        }
+      ]
+    },
+    {
+      "unique-id": "hub-api-fastapi",
+      "node-type": "service",
+      "name": "QA-11X Hub API (FastAPI + AES-256-GCM Vault)",
+      "description": "Multi-tenant FastAPI control plane enforcing service-layer RBAC, SHA-256/HMAC-SHA256 attestation verification, SARIF v2.1.0 zero-source-code ingestion, fleet.lock drift detection, and FIPS AES-256-GCM Vault cryptography.",
+      "interfaces": [
+        {
+          "unique-id": "api-http-8000"
+        },
+        {
+          "unique-id": "api-pg-client"
+        },
+        {
+          "unique-id": "api-keydb-client"
+        }
+      ]
+    },
+    {
+      "unique-id": "postgres17-rls-worm",
+      "node-type": "database",
+      "name": "PostgreSQL 17 RLS & WORM Audit Store",
+      "description": "Multi-tenant PostgreSQL 17 datastore with FORCE ROW LEVEL SECURITY, dedicated NOSUPERUSER NOBYPASSRLS runtime role, security_invoker views, and trigger-protected SHA-256 hash-chained audit_log_worm.",
+      "interfaces": [
+        {
+          "unique-id": "postgres-5432"
+        }
+      ]
+    },
+    {
+      "unique-id": "keydb-idempotency-cache",
+      "node-type": "database",
+      "name": "KeyDB Atomic Idempotency & Rate-Limit Cache",
+      "description": "Hardened read-only KeyDB in-memory engine enforcing atomic SET NX EX Idempotency-Key locks and request payload conflict detection.",
+      "interfaces": [
+        {
+          "unique-id": "keydb-6379"
+        }
+      ]
+    },
+    {
+      "unique-id": "hub-ingest-cli",
+      "node-type": "actor",
+      "name": "QA-11X Hub Local Ingest CLI (scripts/hub-ingest.sh)",
+      "description": "Rule Zero Docker CLI wrapper executing a Python 3.15 stdlib client to push signed attestations, SARIF summaries, and fleet.lock.json using deterministic Idempotency-Key headers without uploading source code.",
+      "interfaces": [
+        {
+          "unique-id": "cli-https-ingest"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "rel-frontend-to-api",
+      "description": "Reverse-proxied JSON API calls from Nginx unprivileged frontend to FastAPI backend with Bearer API tokens and strict OWASP OSHP headers.",
+      "protocol": "HTTPS",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "hub-frontend-vue3",
+            "interfaces": [
+              "ui-api-proxy"
+            ]
+          },
+          "destination": {
+            "node": "hub-api-fastapi",
+            "interfaces": [
+              "api-http-8000"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-cli-to-api",
+      "description": "Local Rule Zero CLI ingestion of pr_verdict_attestation.json, SARIF v2.1.0, and fleet.lock.json over HTTP/HTTPS with deterministic Idempotency-Key.",
+      "protocol": "HTTPS",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "hub-ingest-cli",
+            "interfaces": [
+              "cli-https-ingest"
+            ]
+          },
+          "destination": {
+            "node": "hub-api-fastapi",
+            "interfaces": [
+              "api-http-8000"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-api-to-postgres17-rls",
+      "description": "AsyncPG connection under app_runtime_user (NOSUPERUSER NOBYPASSRLS) with SQLAlchemy after_begin set_config tenant pinning.",
+      "protocol": "TLS",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "hub-api-fastapi",
+            "interfaces": [
+              "api-pg-client"
+            ]
+          },
+          "destination": {
+            "node": "postgres17-rls-worm",
+            "interfaces": [
+              "postgres-5432"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "rel-api-to-keydb-cache",
+      "description": "KeyDB RESP channel for atomic Idempotency-Key SET NX EX locking and replay/conflict checks.",
+      "protocol": "TLS",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "hub-api-fastapi",
+            "interfaces": [
+              "api-keydb-client"
+            ]
+          },
+          "destination": {
+            "node": "keydb-idempotency-cache",
+            "interfaces": [
+              "keydb-6379"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "controls": {
+    "prompt-injection-guard": {
+      "description": "NFKC input canonicalization, control-char stripping, zero source-code/secret upload checks (SEC-06), and CSV formula-injection neutralization.",
+      "nodes": [
+        "hub-api-fastapi",
+        "hub-frontend-vue3"
+      ],
+      "relationships": [
+        "rel-frontend-to-api",
+        "rel-cli-to-api"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-PROMPT-GUARD",
+            "name": "Input Sanitization, NFKC & Zero Secret Leakage Guard",
+            "description": "Canonicalize UTF-8 with NFKC, reject embedded source/secrets in SARIF payloads, redact Bearer tokens in logs, and neutralize CSV formulas."
+          }
+        }
+      ]
+    },
+    "rule-zero-ephemeral-docker": {
+      "description": "All builds, linters, migrations, tests, and CLI ingestion execute inside digest-pinned non-root ephemeral Docker containers serialized at 1 container at a time.",
+      "nodes": [
+        "hub-frontend-vue3",
+        "hub-api-fastapi",
+        "hub-ingest-cli"
+      ],
+      "relationships": [
+        "rel-cli-to-api"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-RULE-ZERO",
+            "name": "Rule Zero Ephemeral Non-Root Execution",
+            "description": "Pin all images by multi-arch @sha256 digest, drop all Linux capabilities, enforce no-new-privileges, and run zero host toolchains."
+          }
+        }
+      ]
+    },
+    "postgres-rls-isolation": {
+      "description": "Multi-tenant PostgreSQL 17 isolation via NOSUPERUSER NOBYPASSRLS role, FORCE ROW LEVEL SECURITY, after_begin session hook, and security_invoker views.",
+      "nodes": [
+        "postgres17-rls-worm",
+        "hub-api-fastapi"
+      ],
+      "relationships": [
+        "rel-api-to-postgres17-rls"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-PG17-RLS",
+            "name": "PostgreSQL 17 Forced RLS Isolation",
+            "description": "Enforce tenant isolation via SET LOCAL app.current_tenant_id, app_runtime_user NOBYPASSRLS, FORCE ROW LEVEL SECURITY, and WITH (security_invoker = true) views."
+          }
+        }
+      ]
+    },
+    "worm-hmac-audit-chain": {
+      "description": "Append-only WORM audit_log_worm protected by BEFORE UPDATE OR DELETE triggers, BIGINT seq_num, pg_advisory_xact_lock, and SHA-256 hash chaining.",
+      "nodes": [
+        "postgres17-rls-worm",
+        "hub-api-fastapi"
+      ],
+      "relationships": [
+        "rel-api-to-postgres17-rls"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "SEC-14",
+            "name": "WORM SHA-256 Hash-Chained Audit Ledger",
+            "description": "Block UPDATE/DELETE via database triggers and serialize tenant audit entries with BIGINT seq_num, pg_advisory_xact_lock, and SHA-256 prev_hash chaining."
+          }
+        }
+      ]
+    },
+    "vault-aes-256-gcm": {
+      "description": "AES-256-GCM authenticated Vault encryption for per-repository HMAC keys with tenant AAD, zeroized bytearray buffers, and key rotation.",
+      "nodes": [
+        "hub-api-fastapi",
+        "postgres17-rls-worm",
+        "keydb-idempotency-cache"
+      ],
+      "relationships": [
+        "rel-api-to-postgres17-rls",
+        "rel-api-to-keydb-cache"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-VAULT-FIPS-SSRF",
+            "name": "AES-256-GCM Secret Vault & Atomic Idempotency Control",
+            "description": "Encrypt repository HMAC keys with AES-256-GCM from HUB_VAULT_KEY env, zeroize plaintext buffers on exit, and guard mutations with KeyDB atomic Idempotency-Key locks."
+          }
+        }
+      ]
+    },
+    "git-closure-human-gate": {
+      "description": "100% local sovereignty (QA-GIT-GATE-01): test-only CI workflows, zero remote deployment automation, and human-confirmed local git commits without automated git push.",
+      "nodes": [
+        "hub-ingest-cli",
+        "hub-api-fastapi"
+      ],
+      "relationships": [
+        "rel-cli-to-api"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-GIT-GATE-01",
+            "name": "Local Sovereignty & Human-Confirmed Git Gate",
+            "description": "Restrict CI workflows to read-only testing with SHA-40 pinned Actions and conclude local builds with human-verified local commits only."
+          }
+        }
+      ]
+    },
+    "cli-tty-anti-hang-guard": {
+      "description": "Deterministic non-interactive CLI execution, unmocked container HEALTHCHECK endpoints (/health verifying PG17 + KeyDB), and bounded Compose timeouts.",
+      "nodes": [
+        "hub-ingest-cli",
+        "hub-api-fastapi",
+        "hub-frontend-vue3"
+      ],
+      "relationships": [
+        "rel-frontend-to-api",
+        "rel-cli-to-api"
+      ],
+      "requirements": [
+        {
+          "requirement-url": "https://calm.finos.org/release/1.2/meta/control-requirement.json",
+          "config": {
+            "control-id": "QA-CLI-TTY-01",
+            "name": "CLI Anti-Hang & Container Healthcheck Contract",
+            "description": "Avoid interactive stdin hangs in scripts/hub-ingest.sh (reading tokens from env or 0600 files, never argv) and expose unmocked /health probes verifying PG17 and KeyDB."
+          }
+        }
+      ]
+    }
+  }
+}

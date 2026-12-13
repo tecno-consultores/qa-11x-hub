@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) */
+/* QA-11X Hub DevSecOps Semantic Tokens — WCAG 2.1 AA · Dark Default & Light Parity · Zero Orphan Tokens */
+
+:root {
+  color-scheme: dark light;
+
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, Cantarell,
+    'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.563rem;
+  --text-2xl: 2rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-pill: 9999px;
+  --container-max: 78rem;
+
+  /* Default Dark Theme */
+  --surface-canvas: #070b12;
+  --surface-card: #0e1624;
+  --surface-elevated: #152136;
+  --surface-subtle: #101a2b;
+  --surface-header: #070b12;
+
+  --border-subtle: #1d2c44;
+  --border-strong: #334a6b;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --brand-accent: #22d3ee;
+  --brand-accent-hover: #67e8f9;
+  --brand-on-accent: #04212a;
+  --brand-tint: #082834;
+  --brand-tint-border: #155e75;
+  --brand-link: #38bdf8;
+  --focus-ring: #67e8f9;
+
+  --status-pass: #46b074;
+  --status-pass-bg: #0c261a;
+  --status-pass-border: #1e5237;
+  --status-pass-text: #6ee7b7;
+
+  --status-warn: #fbbf24;
+  --status-warn-bg: #291e07;
+  --status-warn-border: #854d0e;
+  --status-warn-text: #fde68a;
+
+  --status-danger: #f87171;
+  --status-danger-bg: #2c0f14;
+  --status-danger-border: #991b1b;
+  --status-danger-text: #fecaca;
+
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface-canvas: #070b12;
+  --surface-card: #0e1624;
+  --surface-elevated: #152136;
+  --surface-subtle: #101a2b;
+  --surface-header: #070b12;
+
+  --border-subtle: #1d2c44;
+  --border-strong: #334a6b;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --brand-accent: #22d3ee;
+  --brand-accent-hover: #67e8f9;
+  --brand-on-accent: #04212a;
+  --brand-tint: #082834;
+  --brand-tint-border: #155e75;
+  --brand-link: #38bdf8;
+  --focus-ring: #67e8f9;
+
+  --status-pass: #46b074;
+  --status-pass-bg: #0c261a;
+  --status-pass-border: #1e5237;
+  --status-pass-text: #6ee7b7;
+
+  --status-warn: #fbbf24;
+  --status-warn-bg: #291e07;
+  --status-warn-border: #854d0e;
+  --status-warn-text: #fde68a;
+
+  --status-danger: #f87171;
+  --status-danger-bg: #2c0f14;
+  --status-danger-border: #991b1b;
+  --status-danger-text: #fecaca;
+
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-elevated: #eef2f7;
+  --surface-subtle: #f1f5f9;
+  --surface-header: #ffffff;
+
+  --border-subtle: #cbd5e1;
+  --border-strong: #64748b;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+
+  --brand-accent: #0e7490;
+  --brand-accent-hover: #155e75;
+  --brand-on-accent: #ffffff;
+  --brand-tint: #ecfeff;
+  --brand-tint-border: #0891b2;
+  --brand-link: #0e7490;
+  --focus-ring: #0e7490;
+
+  --status-pass: #157347;
+  --status-pass-bg: #e7f6ee;
+  --status-pass-border: #157347;
+  --status-pass-text: #0f5132;
+
+  --status-warn: #92400e;
+  --status-warn-bg: #fef3c7;
+  --status-warn-border: #92400e;
+  --status-warn-text: #78350f;
+
+  --status-danger: #991b1b;
+  --status-danger-bg: #fee2e2;
+  --status-danger-border: #991b1b;
+  --status-danger-text: #7f1d1d;
+
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.08);
+}

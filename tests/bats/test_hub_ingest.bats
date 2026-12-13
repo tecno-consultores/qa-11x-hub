@@ -1,0 +1,113 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+
+setup() {
+  TEST_TMP="$(mktemp -d)"
+  SCRIPT_PATH="${BATS_TEST_DIRNAME}/../../scripts/hub-ingest.sh"
+  printf '{"verdict":"APTO PARA MERGE"}\n' >"${TEST_TMP}/att.json"
+  printf '{"version":"2.1.0","runs":[]}\n' >"${TEST_TMP}/audit.sarif"
+  printf '{"schema_version":"1.0","images":[]}\n' >"${TEST_TMP}/fleet.lock.json"
+  printf 'fake-cli-ingest-token-11x\n' >"${TEST_TMP}/token.sec"
+  chmod 0600 "${TEST_TMP}/token.sec"
+
+  # Hermetic stub for docker binary capturing exact Rule Zero arguments
+  cat >"${TEST_TMP}/fake-docker" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*"
+EOF
+  chmod +x "${TEST_TMP}/fake-docker"
+  export HUB_DOCKER_BIN="${TEST_TMP}/fake-docker"
+  unset HUB_API_TOKEN
+}
+
+teardown() {
+  rm -rf "${TEST_TMP}"
+}
+
+@test "prints usage and exits 0 when called with no arguments or --help (QA-CLI-TTY-01)" {
+  run "${SCRIPT_PATH}"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Usage: hub-ingest.sh"* ]]
+
+  run "${SCRIPT_PATH}" --help
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Rule Zero"* ]]
+}
+
+@test "rejects passing token via argv (--token / --api-token) and unknown flags" {
+  run "${SCRIPT_PATH}" --token fake-secret-123456
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"forbidden"* ]]
+
+  run "${SCRIPT_PATH}" --unknown-flag
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"unknown argument"* ]]
+}
+
+@test "validates required --hub-url, --repo-slug, artifacts, and token source" {
+  run "${SCRIPT_PATH}" --hub-url http://127.0.0.1:8080
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"--hub-url and --repo-slug are required"* ]]
+
+  run "${SCRIPT_PATH}" --hub-url http://127.0.0.1:8080 --repo-slug org/repo
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"at least one of"* ]]
+
+  run "${SCRIPT_PATH}" --hub-url http://127.0.0.1:8080 --repo-slug org/repo --attestation "${TEST_TMP}/missing.json"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"not found"* ]]
+
+  run "${SCRIPT_PATH}" --hub-url http://127.0.0.1:8080 --repo-slug org/repo --attestation "${TEST_TMP}/att.json"
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"HUB_API_TOKEN"* ]]
+}
+
+@test "enforces 0600 permissions on --token-file and mounts all three artifacts under Rule Zero" {
+  chmod 0644 "${TEST_TMP}/token.sec"
+  run "${SCRIPT_PATH}" \
+    --hub-url http://127.0.0.1:8080 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --attestation "${TEST_TMP}/att.json" \
+    --token-file "${TEST_TMP}/token.sec"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"mode 0600 or 0400"* ]]
+
+  chmod 0600 "${TEST_TMP}/token.sec"
+  run "${SCRIPT_PATH}" \
+    --hub-url http://127.0.0.1:8080 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --attestation "${TEST_TMP}/att.json" \
+    --sarif "${TEST_TMP}/audit.sarif" \
+    --fleet-lock "${TEST_TMP}/fleet.lock.json" \
+    --token-file "${TEST_TMP}/token.sec" \
+    --docker-network bridge
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--cap-drop=ALL"* ]]
+  [[ "${output}" == *"--security-opt=no-new-privileges:true"* ]]
+  [[ "${output}" == *"--read-only"* ]]
+  [[ "${output}" == *"--network bridge"* ]]
+  [[ "${output}" == *"--token-file /in/token"* ]]
+  [[ "${output}" == *"--attestation /in/attestation.json"* ]]
+  [[ "${output}" == *"--sarif /in/audit.sarif"* ]]
+  [[ "${output}" == *"--fleet-lock /in/fleet.lock.json"* ]]
+}
+
+@test "supports HUB_API_TOKEN env pass-through and offline --dry-run mode" {
+  HUB_API_TOKEN="fake-env-token-12345678" run "${SCRIPT_PATH}" \
+    --hub-url http://127.0.0.1:8080 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --attestation "${TEST_TMP}/att.json"
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"-e HUB_API_TOKEN"* ]]
+  [[ "${output}" != *"fake-env-token-12345678"* ]]
+
+  run "${SCRIPT_PATH}" \
+    --hub-url http://127.0.0.1:8080 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --attestation "${TEST_TMP}/att.json" \
+    --dry-run
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--network none"* ]]
+  [[ "${output}" == *"--dry-run"* ]]
+}
