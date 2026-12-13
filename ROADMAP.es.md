@@ -6,6 +6,7 @@
 > 🌐 **Idioma:** [🇺🇸 English (Canonical)](ROADMAP.md) · **Español (Espejo 1:1)**
 
 **Proyecto:** `qa-11x-hub` (`tecno-consultores/qa-11x-hub`)  
+**Plano de Control del Ecosistema:** [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem)  
 **Arquitectura:** Portal de gobernanza self-hosted multi-tenant con FastAPI + PostgreSQL 17 `FORCE RLS` (`NOBYPASSRLS`) + ledger WORM SHA-256 + KeyDB + Vue 3 (`0` subida de código fuente, soberanía `100%` local)  
 **Tier Activo y Stacks:** `enterprise` · `fastapi`, `vue3`, `bash-scripts`
 
@@ -36,6 +37,8 @@
 - [ ] Endurecer `scripts/hub_ingest_client.py` y `scripts/hub-ingest.sh` (`QA-GIT-MODE-01` `100755`): añadir sanitizador pre-POST `--strip-snippets`, rechazar claves JSON duplicadas (`object_pairs_hook`) y soportar verificación TLS opcional `--ca-bundle`.
 - [ ] Añadir `POST /api/v1/ingest/metadata` (Bearer + `Idempotency-Key`) para actualizar la postura de `.qa-11x.json` (`schemaVersion: 3`: `declared_tier`, `qa11x_version`, `stacks`) en repositorios existentes, y eliminar el truncado silencioso a 100 repositorios en los KPIs y exportaciones JSON/CSV de `dashboard_service.py`.
 - [ ] Aplicar hardening operativo: fijar `client_max_body_size 3m;` en `frontend/nginx/default.conf` (coherente con `HUB_MAX_SARIF_BYTES = 2 MiB`), activar rate-limiting en KeyDB ante fallos `401` e `/api/v1/ingest/*`, fallar cerrado en `APP_ENV=production` frente a valores por defecto de `HUB_VAULT_KEY`/`POSTGRES_PASSWORD` y aislar `/metrics` de exposición sin autenticación.
+- [ ] Redactar especificación EARS `APPROVED` (`docs/specs/features/v020-interop-hardening-and-dockerhub.spec.md`), habilitar `"ROADMAP.md": "enabled"` en `.qa-11x.json` (`tier: "enterprise"`), corregir `2` enlaces obsoletos `github.com/sinfallas/qa-11x-*` → `tecno-consultores/*` y sincronizar el bloque unificado de `10` repositorios en `README.{md,es.md}`.
+- [ ] Añadir flujo local multi-arch (`linux/amd64` + `linux/arm64`) de publicación en Docker Hub (`scripts/publicar-docker-hub.sh`, `make publish-docker-dry` / `make publish-docker` estrictamente local bajo `QA-GIT-GATE-01`; prerrequisito: el operador crea los repositorios `sinfallas/qa-11x-hub-api` y `sinfallas/qa-11x-hub-web` en Docker Hub), entregar `docker-compose.prod.yml` pineado por `@sha256:` y coordinar el registro de ambas imágenes en `qa-11x-fleet-sync/fleet-manifest.json`.
 - [ ] Implementar el laboratorio embebido offline en `tests/lab/` con `make qa-lab` (`< 60s`, `--network none`) y `make qa-lab-live` aislado (`QA_OFFLINE=1`, Compose `internal: true`).
 
 ### Criterios de Salida
