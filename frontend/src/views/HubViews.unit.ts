@@ -58,6 +58,10 @@ const DETAIL: RepositoryDetail = {
     latest_sarif_medium: 0,
     latest_sarif_low: 0,
     latest_suppression_count: 1,
+    stacks: ['fastapi', 'vue3'],
+    latest_ci_gate_verdict: 'PASS',
+    latest_ci_gate_provider: 'gitlab',
+    latest_compliance_verdict: 'APTO PARA MERGE',
   },
   attestations: [
     {
@@ -86,6 +90,39 @@ const DETAIL: RepositoryDetail = {
       low_count: 0,
       suppression_count: 1,
       rules_summary: [],
+    },
+  ],
+  suppression_aging: [
+    {
+      fingerprint: 'a'.repeat(64),
+      rule_id: 'INFO-01',
+      artifact_uri: 'backend/src/qa_hub/config.py',
+      first_seen_at: '2026-12-01T10:00:00Z',
+      last_seen_at: '2026-12-14T10:00:00Z',
+      age_days: 13,
+      justification: 'ADR-002',
+    },
+  ],
+  ci_gate_runs: [
+    {
+      id: 'ci-1',
+      created_at: '2026-12-14T10:00:00Z',
+      provider: 'gitlab',
+      tier: 'enterprise',
+      verdict: 'PASS',
+      exit_code: 0,
+      skipped_gates: 0,
+    },
+  ],
+  compliance_manifests: [
+    {
+      id: 'cm-1',
+      created_at: '2026-12-14T10:00:00Z',
+      bundle_version: '0.2.0',
+      verdict: 'APTO PARA MERGE',
+      signature_status: 'VERIFIED_HMAC',
+      manifest_sha256: 'f'.repeat(64),
+      files_count: 3,
     },
   ],
 };
@@ -252,9 +289,14 @@ describe('DashboardView and RepoDetailView', () => {
     });
     await flushPromises();
 
+    // REQ-008: verify v0.2.0/v0.3.0 stacks, suppression aging, CI gates, and compliance manifests
     expect(wrapper.text()).toContain('tecno-consultores/qa-11x-hub');
+    expect(wrapper.text()).toContain('fastapi');
     expect(wrapper.text()).toContain('ÍNTEGRA');
     expect(wrapper.text()).toContain('qa-11x-audit');
+    expect(wrapper.text()).toContain('ADR-002');
+    expect(wrapper.text()).toContain('gitlab');
+    expect(wrapper.text()).toContain('0.2.0');
     expect(wrapper.text()).toContain('alpha-owner');
 
     const refreshBtn = wrapper.findAll('button').find((b) => b.text().includes('Refrescar'));
@@ -323,6 +365,9 @@ describe('DashboardView and RepoDetailView', () => {
     expect(emptyWrapper.text()).toContain('VERIFICACIÓN FALLIDA');
     expect(emptyWrapper.text()).toContain('Sin atestaciones ingeridas');
     expect(emptyWrapper.text()).toContain('Sin reportes SARIF');
+    expect(emptyWrapper.text()).toContain('Sin supresiones activas rastreadas');
+    expect(emptyWrapper.text()).toContain('Sin ejecuciones de compuerta CI');
+    expect(emptyWrapper.text()).toContain('Sin manifiestos de cumplimiento');
     expect(emptyWrapper.text()).toContain('Sin eventos WORM');
 
     vi.spyOn(apiClient, 'fetchRepositoryDetail').mockRejectedValueOnce('raw-failure');

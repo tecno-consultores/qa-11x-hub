@@ -29,6 +29,9 @@ _RLS_TABLES = (
     "repositories",
     "attestations",
     "sarif_reports",
+    "sarif_findings",
+    "compliance_manifests",
+    "ci_gate_runs",
     "idempotency_records",
     "audit_log_worm",
 )
@@ -583,6 +586,53 @@ async def test_multitenant_rls_worm_hmac_and_idempotency_end_to_end() -> None:
                 )
                 assert exp_json.status_code == 200
                 assert exp_json.json()["worm_chain"]["valid"] is True
+
+                # REQ-001/REQ-002/REQ-003/REQ-004/REQ-005 live PG17 verification
+                r_meta = await client.post(
+                    "/api/v1/ingest/metadata",
+                    headers={
+                        "Authorization": f"Bearer {tok_a['ingestor']}",
+                        "Idempotency-Key": f"idem-meta-{uuid.uuid4().hex}",
+                    },
+                    json={
+                        "repo_slug": "alpha-org/qa-11x-hub",
+                        "metadata": {
+                            "schemaVersion": 3,
+                            "tier": "enterprise",
+                            "stacks": ["fastapi", "vue3"],
+                        },
+                        "qa11x_version": "3.20.1",
+                    },
+                )
+                assert r_meta.status_code == 201
+                assert r_meta.json()["stacks"] == ["fastapi", "vue3"]
+
+                r_ci = await client.post(
+                    "/api/v1/ingest/ci-gate",
+                    headers={
+                        "Authorization": f"Bearer {tok_a['ingestor']}",
+                        "Idempotency-Key": f"idem-ci-{uuid.uuid4().hex}",
+                    },
+                    json={
+                        "repo_slug": "alpha-org/qa-11x-hub",
+                        "ci_gate": {
+                            "schema_version": "1.0.0",
+                            "provider": "gitlab",
+                            "tier": "enterprise",
+                            "lang": "en",
+                            "verdict": "PASS",
+                            "exit_code": 0,
+                        },
+                    },
+                )
+                assert r_ci.status_code == 201
+                assert (await client.get("/metrics")).status_code == 401
+                assert (
+                    await client.get(
+                        "/metrics",
+                        headers={"Authorization": f"Bearer {tok_a['owner']}"},
+                    )
+                ).status_code == 200
                 _ = tid_b
     finally:
         await redis_client.aclose()

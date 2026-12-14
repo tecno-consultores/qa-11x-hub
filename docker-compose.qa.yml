@@ -43,7 +43,7 @@ services:
       - DAC_OVERRIDE
     volumes:
       - pnpm-store:/pnpm
-    command: ["sh", "-c", "chmod -R a+rwX /pnpm && mkdir -p /pnpm/store /pnpm/.corepack && chmod -R a+rwX /pnpm"]
+    command: ["sh", "-c", "chmod -R a+rwX /pnpm && mkdir -p /pnpm/store /pnpm/.corepack /pnpm/.cache && chmod -R a+rwX /pnpm"]
 
   postgres:
     image: postgres:17-alpine@sha256:d3244e8ce3f165ee3c93d9c4a4b1d0fe48b3a89e2287b717fdcbbde92d405065
@@ -223,6 +223,7 @@ services:
       TZ: "${TZ:-UTC}"
       HOME: /tmp
       PNPM_HOME: /pnpm
+      XDG_CACHE_HOME: /pnpm/.cache
       QA_OFFLINE: "${QA_OFFLINE:-0}"
       pnpm_config_store_dir: /pnpm/store
       pnpm_config_manage_package_manager_versions: "false"
@@ -281,6 +282,7 @@ services:
       HOME: /tmp
       COREPACK_HOME: /pnpm/.corepack
       PNPM_HOME: /pnpm
+      XDG_CACHE_HOME: /pnpm/.cache
       QA_OFFLINE: "${QA_OFFLINE:-0}"
       UI_BASE_URL: "http://ui-prod:8080"
       PLAYWRIGHT_BASE_URL: "http://ui-prod:8080"
@@ -330,6 +332,41 @@ services:
       - ./tests/karate:/app/src/test/java/examples/test:ro
       - ./target/karate-reports:/app/target/karate-reports:rw
     command: bash -c "echo 'karatelabs ready'; sleep infinity"
+
+  qa-lab:
+    image: sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653
+    hostname: qa_lab
+    pull_policy: if_not_present
+    mem_limit: 2g
+    restart: "no"
+    cpus: "${QA_CPU_LIMIT:-2.0}"
+    pids_limit: 256
+    network_mode: none
+    read_only: true
+    user: "${QA_UID:-1000}:${QA_GID:-1000}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=1G,exec,nosuid,nodev,mode=1777
+    depends_on:
+      uv-cache-init:
+        condition: service_completed_successfully
+    environment:
+      HOME: /tmp
+      TZ: "${TZ:-UTC}"
+      UV_PYTHON_DOWNLOADS: "false"
+      UV_CACHE_DIR: /tmp/uv-cache
+      UV_PROJECT_ENVIRONMENT: /tmp/qa-venv
+      QA_OFFLINE: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: /workspace/backend/src:/workspace/scripts
+    volumes:
+      - .:/workspace:ro
+      - uv-cache:/tmp/uv-cache
+    working_dir: /workspace/backend
+    command: bash -c "echo 'qa-lab ready'; sleep infinity"
 
   qa-bash:
     image: sinfallas/base-bash-qa@sha256:9aa9aff39303b33268917378585f1706cfec079a02aaabc6bf29c8df2cd5059d

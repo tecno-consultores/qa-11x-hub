@@ -12,11 +12,11 @@ from qa_hub.api.deps import (
     MutationRequest,
     execute_idempotent,
     get_app_settings,
-    get_auth_context,
     get_cache_client,
     get_db_session,
     get_vault_service,
     require_idempotency_key,
+    require_ingest_auth,
 )
 from qa_hub.config import Settings
 from qa_hub.schemas.ingest import (
@@ -45,7 +45,7 @@ router = APIRouter(prefix="/api/v1/ingest", tags=["ingest"])
 async def post_ingest_attestation(
     payload: AttestationIngestIn,
     session: AsyncSession = Depends(get_db_session),
-    auth: AuthContext = Depends(get_auth_context),
+    auth: AuthContext = Depends(require_ingest_auth),
     idempotency_key: str = Depends(require_idempotency_key),
     cache: AsyncCacheClient = Depends(get_cache_client),
     settings: Settings = Depends(get_app_settings),
@@ -79,7 +79,7 @@ async def post_ingest_attestation(
 async def post_ingest_sarif(
     payload: SarifIngestIn,
     session: AsyncSession = Depends(get_db_session),
-    auth: AuthContext = Depends(get_auth_context),
+    auth: AuthContext = Depends(require_ingest_auth),
     idempotency_key: str = Depends(require_idempotency_key),
     cache: AsyncCacheClient = Depends(get_cache_client),
     settings: Settings = Depends(get_app_settings),
@@ -113,7 +113,7 @@ async def post_ingest_sarif(
 async def post_ingest_fleet_lock(
     payload: FleetLockIngestIn,
     session: AsyncSession = Depends(get_db_session),
-    auth: AuthContext = Depends(get_auth_context),
+    auth: AuthContext = Depends(require_ingest_auth),
     idempotency_key: str = Depends(require_idempotency_key),
     cache: AsyncCacheClient = Depends(get_cache_client),
     settings: Settings = Depends(get_app_settings),

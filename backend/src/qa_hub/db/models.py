@@ -25,11 +25,24 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
+from qa_hub.db.base import Base
+from qa_hub.db.governance_models import CiGateRun, ComplianceManifest, SarifFinding
 
-class Base(DeclarativeBase):
-    """Declarative base for all QA-11X Hub tables."""
+__all__ = [
+    "ApiToken",
+    "Attestation",
+    "AuditLogWorm",
+    "Base",
+    "CiGateRun",
+    "ComplianceManifest",
+    "IdempotencyRecord",
+    "Repository",
+    "SarifFinding",
+    "SarifReport",
+    "Tenant",
+]
 
 
 class Tenant(Base):
@@ -93,6 +106,7 @@ class Repository(Base):
     display_name: Mapped[str] = mapped_column(String(180), nullable=False)
     declared_tier: Mapped[str] = mapped_column(String(24), nullable=False)
     qa11x_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    stacks: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     hmac_key_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     hmac_key_nonce: Mapped[str | None] = mapped_column(String(64), nullable=True)
     hmac_key_kid: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -149,7 +163,7 @@ class Attestation(Base):
     git_head_sha: Mapped[str] = mapped_column(String(64), nullable=False)
     git_tree_sha: Mapped[str] = mapped_column(String(64), nullable=False)
     worktree_clean: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    manifest_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     attestation_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     hmac_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     verdict: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -157,8 +171,12 @@ class Attestation(Base):
     release_gate_decision: Mapped[str] = mapped_column(String(32), nullable=False)
     release_gate_scope: Mapped[str] = mapped_column(String(64), nullable=False)
     diff_coverage_status: Mapped[str] = mapped_column(String(32), nullable=False)
-    line_coverage_pct: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
-    branch_coverage_pct: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    line_coverage_pct: Mapped[Decimal | None] = mapped_column(
+        Numeric(6, 2), nullable=True
+    )
+    branch_coverage_pct: Mapped[Decimal | None] = mapped_column(
+        Numeric(6, 2), nullable=True
+    )
     breaker_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False)
     breaker_max_streak: Mapped[int] = mapped_column(Integer, nullable=False)
     breaker_total_oscillations: Mapped[int] = mapped_column(Integer, nullable=False)

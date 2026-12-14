@@ -89,3 +89,18 @@ def test_verify_attestation_invalid_schema_cases() -> None:
     att_bad_date = build_signed_attestation()
     att_bad_date["generated_at_utc"] = "not-a-timestamp"
     assert verify_attestation(att_bad_date).status == SignatureStatus.INVALID_SCHEMA
+
+
+def test_req_001_manifest_sha256_null_and_nullable_coverage() -> None:  # REQ-001
+    att_null = build_signed_attestation(
+        manifest_sha256=None, line_coverage=None, branch_coverage=None
+    )
+    res = verify_attestation(att_null, repo_hmac_key=None)
+    assert res.status == SignatureStatus.VERIFIED_SHA256_ONLY
+    assert res.parsed is not None
+    assert res.parsed.manifest_sha256 is None
+    assert res.line_coverage_decimal is None
+    assert res.branch_coverage_decimal is None
+
+    bad_manifest = build_signed_attestation(manifest_sha256="NOT-HEX-64")
+    assert verify_attestation(bad_manifest).status == SignatureStatus.INVALID_SCHEMA

@@ -1,21 +1,30 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+// Traceability: REQ-008
 
 import { describe, expect, it } from 'vitest';
 import {
   formatPct,
+  getCiGateBadge,
   getDriftBadge,
   getRiskBadge,
   getSignatureBadge,
   getVerdictBadge,
 } from '@/utils/badges';
 
-describe('semantic badges and tabular formatters', () => {
-  it('maps verdict, signature, risk, and drift badges without catch-all regressions', () => {
+describe('semantic badges and tabular formatters (REQ-008)', () => {
+  it('maps verdict, CI gate, signature, risk, and drift badges without catch-all regressions', () => {
     expect(getVerdictBadge('APTO PARA MERGE').label).toBe('PASS');
     expect(getVerdictBadge('BLOQUEADO').label).toBe('BLOCKED');
     expect(getVerdictBadge(null).label).toBe('PENDING');
     expect(getVerdictBadge('UNKNOWN').label).toBe('PENDING');
+
+    expect(getCiGateBadge('PASS').label).toBe('PASS');
+    expect(getCiGateBadge('FAIL').label).toBe('FAIL');
+    expect(getCiGateBadge('SKIPPED').label).toBe('SKIPPED');
+    expect(getCiGateBadge(null).label).toBe('PENDING');
+    expect(getCiGateBadge(undefined).label).toBe('PENDING');
+    expect(getCiGateBadge('OTHER').label).toBe('PENDING');
 
     expect(getSignatureBadge('VERIFIED_HMAC').label).toBe('VERIFIED_HMAC');
     expect(getSignatureBadge('VERIFIED_SHA256_ONLY').label).toBe('SHA256_ONLY');

@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores) -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchAuditLog, fetchRepositoryDetail, fetchWormVerifyChain } from '@/services/apiClient';
 import { useSessionStore } from '@/stores/session';
 import type { AuditLogEntry, ChainVerifyStatus, RepositoryDetail } from '@/types/hub';
-import { formatPct, getSignatureBadge, getVerdictBadge } from '@/utils/badges';
+import { formatPct, getCiGateBadge, getSignatureBadge, getVerdictBadge } from '@/utils/badges';
 
 const props = defineProps<{
   repoId: string;
@@ -19,6 +19,11 @@ const chain = ref<ChainVerifyStatus | null>(null);
 const auditEntries = ref<AuditLogEntry[]>([]);
 const loading = ref(false);
 const errorMessage = ref<string | null>(null);
+
+const repoStacks = computed(() => detail.value?.repository.stacks ?? []);
+const ciGateRuns = computed(() => detail.value?.ci_gate_runs ?? []);
+const complianceManifests = computed(() => detail.value?.compliance_manifests ?? []);
+const suppressionAging = computed(() => detail.value?.suppression_aging ?? []);
 
 async function loadDetail(forceRefresh = false): Promise<void> {
   if (!session.apiToken) {
@@ -74,6 +79,9 @@ onMounted(() => {
         {{ detail.repository.display_name }} · Tier: {{ detail.repository.declared_tier }} · QA-11X
         v{{ detail.repository.qa11x_version }}
       </p>
+      <div v-if="repoStacks.length > 0" class="badge-row">
+        <span v-for="stack in repoStacks" :key="stack" class="badge badge-accent">{{ stack }}</span>
+      </div>
 
       <div class="status-banner" role="status" aria-live="polite">
         <span>
@@ -146,6 +154,94 @@ onMounted(() => {
               <td class="num-col">{{ rep.high_count }}</td>
               <td class="num-col">{{ rep.medium_count }}</td>
               <td class="num-col">{{ rep.suppression_count }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="section-heading">Antigüedad de Supresiones Activas (qa-11x-ignore)</h2>
+      <div v-if="suppressionAging.length === 0" class="empty-state">
+        Sin supresiones activas rastreadas.
+      </div>
+      <div v-else class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Regla</th>
+              <th scope="col">Ruta Relativa</th>
+              <th scope="col" class="num-col">Días</th>
+              <th scope="col">Justificación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="sup in suppressionAging" :key="sup.fingerprint">
+              <td class="mono">{{ sup.rule_id }}</td>
+              <td class="mono">{{ sup.artifact_uri }}</td>
+              <td class="num-col">{{ sup.age_days }}</td>
+              <td>{{ sup.justification || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="section-heading">Compuertas CI (ci_gate_result.json)</h2>
+      <div v-if="ciGateRuns.length === 0" class="empty-state">
+        Sin ejecuciones de compuerta CI registradas.
+      </div>
+      <div v-else class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Proveedor</th>
+              <th scope="col">Tier</th>
+              <th scope="col">Veredicto</th>
+              <th scope="col" class="num-col">Exit</th>
+              <th scope="col" class="num-col">Omitidas</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="gate in ciGateRuns" :key="gate.id">
+              <td class="mono">{{ gate.provider }}</td>
+              <td>{{ gate.tier }}</td>
+              <td>
+                <span :class="getCiGateBadge(gate.verdict).cssClass">
+                  {{ getCiGateBadge(gate.verdict).glyph }} {{ getCiGateBadge(gate.verdict).label }}
+                </span>
+              </td>
+              <td class="num-col">{{ gate.exit_code }}</td>
+              <td class="num-col">{{ gate.skipped_gates }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="section-heading">Manifiestos de Cumplimiento (bundle-manifest.json)</h2>
+      <div v-if="complianceManifests.length === 0" class="empty-state">
+        Sin manifiestos de cumplimiento registrados.
+      </div>
+      <div v-else class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Versión</th>
+              <th scope="col">Veredicto</th>
+              <th scope="col">Firma</th>
+              <th scope="col" class="num-col">Archivos</th>
+              <th scope="col">SHA-256</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="man in complianceManifests" :key="man.id">
+              <td class="mono">{{ man.bundle_version }}</td>
+              <td>{{ man.verdict }}</td>
+              <td>
+                <span :class="getSignatureBadge(man.signature_status).cssClass">
+                  {{ getSignatureBadge(man.signature_status).glyph }}
+                  {{ getSignatureBadge(man.signature_status).label }}
+                </span>
+              </td>
+              <td class="num-col">{{ man.files_count }}</td>
+              <td class="mono">{{ man.manifest_sha256.slice(0, 16) }}</td>
             </tr>
           </tbody>
         </table>

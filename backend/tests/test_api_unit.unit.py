@@ -99,10 +99,18 @@ def _build_test_app(
     cache_healthy: bool = True,
     auth_row: dict[str, Any] | None = None,
 ) -> Any:
+    db_url = (
+        "postgresql+asyncpg://app_runtime_user:strong_prod_test_cred@postgres:5432/qa_hub_db"
+        if app_env == "production"
+        else "postgresql+asyncpg://app_runtime_user:app_password@postgres:5432/qa_hub_db"
+    )
     settings = Settings(
         APP_ENV=app_env,
+        DATABASE_URL=db_url,
+        MIGRATION_DATABASE_URL="",
+        POSTGRES_PASSWORD="",
         HUB_VAULT_KEY=make_vault_key_b64("v"),
-        HUB_LATEST_QA11X_VERSION="3.20.0",
+        HUB_LATEST_QA11X_VERSION="3.20.1",
     )
     vault = VaultService.from_settings(settings)
     cache = InMemoryCache(healthy=cache_healthy)
@@ -131,7 +139,7 @@ async def test_health_oshp_headers_and_degraded_state() -> None:
             assert "Content-Security-Policy" in resp.headers
 
             metrics = await client.get("/metrics")
-            assert metrics.status_code == 200
+            assert metrics.status_code == 401
 
     degraded_app = _build_test_app(db_healthy=False, cache_healthy=False)
     async with degraded_app.router.lifespan_context(degraded_app):

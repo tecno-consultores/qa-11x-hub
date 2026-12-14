@@ -12,14 +12,24 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from qa_hub.db.models import Attestation, Repository, SarifReport
+from qa_hub.db.models import (
+    Attestation,
+    CiGateRun,
+    ComplianceManifest,
+    Repository,
+    SarifFinding,
+    SarifReport,
+)
 from qa_hub.schemas.repository import (
     AttestationItemOut,
+    CiGateHistoryItemOut,
+    ComplianceManifestHistoryItemOut,
     HmacKeyRotateOut,
     RepositoryCreate,
     RepositoryDetailOut,
     RepositorySummaryOut,
     SarifHistoryItemOut,
+    SuppressionAgingItemOut,
 )
 from qa_hub.security.rbac import (
     ADMIN_ROLES,
@@ -90,6 +100,13 @@ def map_posture_row(row: dict[str, Any], latest_qa11x: str) -> RepositorySummary
         latest_sarif_medium=int(row["latest_sarif_medium"]),
         latest_sarif_low=int(row["latest_sarif_low"]),
         latest_suppression_count=int(row["latest_suppression_count"]),
+        stacks=list(row.get("stacks") or []),
+        latest_ci_gate_verdict=row.get("latest_ci_gate_verdict"),
+        latest_ci_gate_provider=row.get("latest_ci_gate_provider"),
+        latest_ci_gate_at=row.get("latest_ci_gate_at"),
+        latest_compliance_verdict=row.get("latest_compliance_verdict"),
+        latest_compliance_sha256=row.get("latest_compliance_sha256"),
+        latest_compliance_at=row.get("latest_compliance_at"),
     )
 
 
@@ -239,17 +256,13 @@ def _matches_filters(item: RepositorySummaryOut, filters: RepoListFilters) -> bo
     return all(checks)
 
 
-async def list_repositories(
+async def list_all_repositories(
     session: AsyncSession,
     auth: AuthContext,
     latest_qa11x: str,
-    filters: RepoListFilters | None = None,
 ) -> list[RepositorySummaryOut]:
-    """Query v_tenant_repository_posture (security_invoker) with optional filters."""
+    """Query all tenant repository posture rows without pagination truncation."""
     assert_service_role(auth, READ_ROLES)
-    active_filters = filters or RepoListFilters()
-    safe_limit = max(1, min(active_filters.limit, 100))
-    safe_offset = max(0, active_filters.offset)
     rows = (
         (
             await session.execute(
@@ -259,7 +272,20 @@ async def list_repositories(
         .mappings()
         .all()
     )
-    mapped = [map_posture_row(dict(row), latest_qa11x) for row in rows]
+    return [map_posture_row(dict(row), latest_qa11x) for row in rows]
+
+
+async def list_repositories(
+    session: AsyncSession,
+    auth: AuthContext,
+    latest_qa11x: str,
+    filters: RepoListFilters | None = None,
+) -> list[RepositorySummaryOut]:
+    """Query v_tenant_repository_posture (security_invoker) with optional filters."""
+    mapped = await list_all_repositories(session, auth, latest_qa11x)
+    active_filters = filters or RepoListFilters()
+    safe_limit = max(1, min(active_filters.limit, 100))
+    safe_offset = max(0, active_filters.offset)
     filtered = [item for item in mapped if _matches_filters(item, active_filters)]
     return filtered[safe_offset : safe_offset + safe_limit]
 
@@ -272,12 +298,83 @@ def _map_attestation(row: Attestation) -> AttestationItemOut:
         verdict=row.verdict,
         risk_level=row.risk_level,
         signature_status=row.signature_status,
-        line_coverage_pct=float(row.line_coverage_pct),
-        branch_coverage_pct=float(row.branch_coverage_pct),
+        line_coverage_pct=_to_float_or_none(row.line_coverage_pct),
+        branch_coverage_pct=_to_float_or_none(row.branch_coverage_pct),
         release_gate_decision=row.release_gate_decision,
         breaker_blocked=row.breaker_blocked,
         qa_evidence_stages=list(row.qa_evidence_stages),
         blocking_reasons=list(row.blocking_reasons),
+    )
+
+
+def _map_suppression_aging(row: SarifFinding, now: datetime) -> SuppressionAgingItemOut:
+    origin = row.suppression_first_seen_at or row.first_seen_at
+    aware = origin if origin.tzinfo else origin.replace(tzinfo=UTC)
+    age_days = max(0, int((now - aware).total_seconds() // 86_400))
+    return SuppressionAgingItemOut(
+        fingerprint=row.fingerprint,
+        rule_id=row.rule_id,
+        artifact_uri=row.artifact_uri,
+        first_seen_at=origin,
+        last_seen_at=row.last_seen_at,
+        age_days=age_days,
+        justification=row.suppression_justification,
+    )
+
+
+async def _load_repo_governance_extras(
+    session: AsyncSession,
+    repo_id: uuid.UUID,
+) -> tuple[
+    list[SuppressionAgingItemOut],
+    list[CiGateHistoryItemOut],
+    list[ComplianceManifestHistoryItemOut],
+]:
+    now = datetime.now(UTC)
+    sup_rows = (
+        (
+            await session.execute(
+                select(SarifFinding)
+                .where(
+                    SarifFinding.repository_id == repo_id,
+                    SarifFinding.is_suppressed.is_(True),
+                    SarifFinding.status == "SUPPRESSED",
+                )
+                .order_by(SarifFinding.first_seen_at.asc())
+                .limit(50)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    ci_rows = (
+        (
+            await session.execute(
+                select(CiGateRun)
+                .where(CiGateRun.repository_id == repo_id)
+                .order_by(CiGateRun.created_at.desc())
+                .limit(20)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    comp_rows = (
+        (
+            await session.execute(
+                select(ComplianceManifest)
+                .where(ComplianceManifest.repository_id == repo_id)
+                .order_by(ComplianceManifest.created_at.desc())
+                .limit(20)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return (
+        [_map_suppression_aging(item, now) for item in sup_rows],
+        [CiGateHistoryItemOut.model_validate(item) for item in ci_rows],
+        [ComplianceManifestHistoryItemOut.model_validate(item) for item in comp_rows],
     )
 
 
@@ -287,7 +384,7 @@ async def get_repository_detail(
     repo_id: uuid.UUID,
     latest_qa11x: str,
 ) -> RepositoryDetailOut:
-    """Return full posture, recent attestations, and SARIF trends for one repo."""
+    """Return full posture, recent attestations, SARIF trends, CI gates, and compliance history."""
     assert_service_role(auth, READ_ROLES)
     row = (
         (
@@ -329,9 +426,15 @@ async def get_repository_detail(
         .scalars()
         .all()
     )
+    sup_aging, ci_runs, comp_manifests = await _load_repo_governance_extras(
+        session, repo_id
+    )
 
     return RepositoryDetailOut(
         repository=map_posture_row(dict(row), latest_qa11x),
         attestations=[_map_attestation(item) for item in att_rows],
         sarif_reports=[SarifHistoryItemOut.model_validate(item) for item in sarif_rows],
+        suppression_aging=sup_aging,
+        ci_gate_runs=ci_runs,
+        compliance_manifests=comp_manifests,
     )

@@ -17,6 +17,12 @@ const VERDICT_BADGES: ReadonlyMap<string, BadgeDescriptor> = new Map([
   ['BLOQUEADO', { label: 'BLOCKED', glyph: '✕', cssClass: CSS_DANGER }],
 ]);
 
+const CI_GATE_BADGES: ReadonlyMap<string, BadgeDescriptor> = new Map([
+  ['PASS', { label: 'PASS', glyph: '●', cssClass: CSS_PASS }],
+  ['FAIL', { label: 'FAIL', glyph: '✕', cssClass: CSS_DANGER }],
+  ['SKIPPED', { label: 'SKIPPED', glyph: '▲', cssClass: CSS_WARN }],
+]);
+
 const SIGNATURE_BADGES: ReadonlyMap<string, BadgeDescriptor> = new Map([
   ['VERIFIED_HMAC', { label: 'VERIFIED_HMAC', glyph: '●', cssClass: CSS_PASS }],
   ['VERIFIED_SHA256_ONLY', { label: 'SHA256_ONLY', glyph: '▲', cssClass: CSS_WARN }],
@@ -40,6 +46,13 @@ export function getVerdictBadge(verdict: string | null): BadgeDescriptor {
     return PENDING_BADGE;
   }
   return VERDICT_BADGES.get(verdict) ?? PENDING_BADGE;
+}
+
+export function getCiGateBadge(verdict: string | null | undefined): BadgeDescriptor {
+  if (!verdict) {
+    return PENDING_BADGE;
+  }
+  return CI_GATE_BADGES.get(verdict) ?? PENDING_BADGE;
 }
 
 export function getSignatureBadge(status: string | null): BadgeDescriptor {

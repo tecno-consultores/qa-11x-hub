@@ -11,13 +11,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 _SIGNATURE_KEYS = frozenset({"attestation_sha256", "hmac_sha256"})
 _HEX64_PATTERN = r"^[0-9a-f]{64}$"
 _GIT_SHA_PATTERN = r"^[0-9a-f]{7,64}$"
+
+Hex64Str = Annotated[str, Field(pattern=_HEX64_PATTERN)]
+CoveragePct = Annotated[float, Field(ge=0.0, le=100.0)]
 
 
 class SignatureStatus(StrEnum):
@@ -44,8 +47,8 @@ class DiffCoveragePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: str = Field(min_length=1, max_length=32)
-    line_coverage_pct: float = Field(ge=0.0, le=100.0)
-    branch_coverage_pct: float = Field(ge=0.0, le=100.0)
+    line_coverage_pct: CoveragePct | None
+    branch_coverage_pct: CoveragePct | None
 
 
 class BreakerHealthPayload(BaseModel):
@@ -59,7 +62,7 @@ class BreakerHealthPayload(BaseModel):
 
 
 class AttestationCoreSchema(BaseModel):
-    """Exact schema_version == 1 core_payload matching generate_pr_verdict.py."""
+    """Exact schema_version == 1 core_payload matching pr-verdict-attestation.v1.schema.json (R1)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -68,7 +71,7 @@ class AttestationCoreSchema(BaseModel):
     git_head_sha: str = Field(pattern=_GIT_SHA_PATTERN)
     git_tree_sha: str = Field(pattern=_GIT_SHA_PATTERN)
     worktree_clean: bool
-    manifest_sha256: str = Field(pattern=_HEX64_PATTERN)
+    manifest_sha256: Hex64Str | None
     verdict: Literal["APTO PARA MERGE", "BLOQUEADO"]
     risk_level: Literal["BAJO", "MEDIO", "ALTO"]
     changed_files: list[str]
@@ -83,8 +86,8 @@ class AttestationCoreSchema(BaseModel):
 class AttestationEnvelopeSchema(AttestationCoreSchema):
     """Full pr_verdict_attestation.json document including signature digests."""
 
-    attestation_sha256: str = Field(pattern=_HEX64_PATTERN)
-    hmac_sha256: str | None = Field(default=None, pattern=_HEX64_PATTERN)
+    attestation_sha256: Hex64Str
+    hmac_sha256: Hex64Str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +121,10 @@ def _parse_utc_timestamp(ts_raw: str) -> datetime:
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
+
+
+def _to_coverage_decimal(value: float | None) -> Decimal | None:
+    return Decimal(f"{value:.2f}") if value is not None else None
 
 
 def _verify_hmac_signature(
@@ -154,7 +161,7 @@ def verify_attestation(
     raw_attestation: dict[str, Any],
     repo_hmac_key: bytes | bytearray | None = None,
 ) -> AttestationVerificationResult:
-    """Validate schema, canonical SHA-256, and optional per-repo HMAC-SHA256."""
+    """Validate schema (R1), canonical SHA-256, and optional per-repo HMAC-SHA256."""
     try:
         envelope = AttestationEnvelopeSchema.model_validate(raw_attestation)
         generated_dt = _parse_utc_timestamp(envelope.generated_at_utc)
@@ -186,11 +193,11 @@ def verify_attestation(
         status=status,
         parsed=envelope,
         generated_at=generated_dt,
-        line_coverage_decimal=Decimal(
-            f"{envelope.diff_coverage.line_coverage_pct:.2f}"
+        line_coverage_decimal=_to_coverage_decimal(
+            envelope.diff_coverage.line_coverage_pct
         ),
-        branch_coverage_decimal=Decimal(
-            f"{envelope.diff_coverage.branch_coverage_pct:.2f}"
+        branch_coverage_decimal=_to_coverage_decimal(
+            envelope.diff_coverage.branch_coverage_pct
         ),
         error_reason=None,
     )

@@ -41,7 +41,9 @@ test.describe('QA-11X Hub Executive Portal (Screenplay + WCAG 2.1 AA)', () => {
     try {
       const auditor = new Actor('ExecutiveAuditor').whoCanBrowse(page);
 
-      // 1. Auth gate WCAG 2.1 AA check (dark default) + Nginx OWASP OSHP headers
+      // 1. Auth gate WCAG 2.1 AA check (dark default), Nginx OWASP OSHP headers & /metrics isolation (REQ-005 REQ-008)
+      const metricsProbe = await page.request.get('/metrics');
+      expect(metricsProbe.status()).toBe(404);
       const rootResponse = await page.goto('/');
       expect(rootResponse?.status()).toBe(200);
       const headers = rootResponse?.headers() ?? {};

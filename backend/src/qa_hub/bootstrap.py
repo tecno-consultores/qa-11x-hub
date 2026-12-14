@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-"""Idempotent tenant and API token bootstrapper for local evaluation & QA Compose."""
+"""Idempotent tenant/token bootstrapper and admin CLI token revocation for QA-11X Hub."""
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import os
+import sys
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -14,7 +16,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from qa_hub.db.session import apply_rls_tenant_context, create_engine_and_sessionmaker
-from qa_hub.security.rbac import Role, hash_api_token, token_prefix
+from qa_hub.security.rbac import AuthContext, Role, hash_api_token, token_prefix
+from qa_hub.services.auth_service import revoke_api_token
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,5 +124,69 @@ async def run_bootstrap() -> None:
         await engine.dispose()
 
 
-if __name__ == "__main__":
+async def run_revoke_token_cli(
+    tenant_slug: str,
+    token_id: uuid.UUID,
+    reason: str | None = None,
+) -> None:
+    """Revoke a tenant API token from the local admin CLI with WORM audit logging."""
+    db_url = os.environ.get("MIGRATION_DATABASE_URL") or os.environ["DATABASE_URL"]
+    engine, factory = create_engine_and_sessionmaker(db_url)
+    try:
+        async with factory() as session:
+            row = (
+                (
+                    await session.execute(
+                        text("SELECT id, name FROM tenants WHERE slug = :slug"),
+                        {"slug": tenant_slug},
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if row is None:
+                raise LookupError(f"Tenant '{tenant_slug}' not found")
+            tenant_id = uuid.UUID(str(row["id"]))
+            await apply_rls_tenant_context(session, tenant_id)
+            cli_auth = AuthContext(
+                token_id=token_id,
+                tenant_id=tenant_id,
+                tenant_slug=tenant_slug,
+                tenant_name=str(row["name"]),
+                role=Role.OWNER,
+                actor_name="admin-cli",
+            )
+            result = await revoke_api_token(session, cli_auth, token_id, reason)
+            await session.commit()
+            print(
+                f"Revoked token {result.token_id} (prefix={result.token_prefix}, role={result.role})"
+            )
+    finally:
+        await engine.dispose()
+
+
+def _parse_cli(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="qa_hub.bootstrap")
+    sub = parser.add_subparsers(dest="command")
+    rev = sub.add_parser("revoke-token", help="Revoke an API token by UUID")
+    rev.add_argument("--tenant-slug", required=True)
+    rev.add_argument("--token-id", required=True)
+    rev.add_argument("--reason", default="admin-cli-revoke")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Dispatch default idempotent bootstrap or admin token revocation subcommand."""
+    args = _parse_cli(argv if argv is not None else sys.argv[1:])
+    if args.command == "revoke-token":
+        asyncio.run(
+            run_revoke_token_cli(
+                args.tenant_slug, uuid.UUID(args.token_id), args.reason
+            )
+        )
+        return
     asyncio.run(run_bootstrap())
+
+
+if __name__ == "__main__":
+    main()

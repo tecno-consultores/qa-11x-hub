@@ -111,3 +111,39 @@ teardown() {
   [[ "${output}" == *"--network none"* ]]
   [[ "${output}" == *"--dry-run"* ]]
 }
+
+@test "REQ-005 REQ-008: supports --metadata, --qa11x-version, --compliance-manifest, --ci-gate, --strip-snippets, and --ca-bundle" {
+  printf '{"schemaVersion":3,"tier":"enterprise","stacks":["fastapi"]}\n' >"${TEST_TMP}/meta.json"
+  printf '{"schema_version":1,"files":[]}\n' >"${TEST_TMP}/manifest.json"
+  printf '{"schema_version":"1.0.0","verdict":"PASS"}\n' >"${TEST_TMP}/ci-gate.json"
+  printf '%s\n' "-----BEGIN CERTIFICATE-----" "TEST" "-----END CERTIFICATE-----" >"${TEST_TMP}/ca.pem"
+
+  run "${SCRIPT_PATH}" \
+    --hub-url https://127.0.0.1:8443 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --sarif "${TEST_TMP}/audit.sarif" \
+    --metadata "${TEST_TMP}/meta.json" \
+    --qa11x-version 3.20.1 \
+    --compliance-manifest "${TEST_TMP}/manifest.json" \
+    --ci-gate "${TEST_TMP}/ci-gate.json" \
+    --ca-bundle "${TEST_TMP}/ca.pem" \
+    --strip-snippets \
+    --dry-run
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--metadata /in/metadata.json"* ]]
+  [[ "${output}" == *"--qa11x-version 3.20.1"* ]]
+  [[ "${output}" == *"--compliance-manifest /in/compliance-manifest.json"* ]]
+  [[ "${output}" == *"--ci-gate /in/ci-gate.json"* ]]
+  [[ "${output}" == *"--ca-bundle /in/ca-bundle.pem"* ]]
+  [[ "${output}" == *"--strip-snippets"* ]]
+  [[ "${output}" == *"--network none"* ]]
+
+  run "${SCRIPT_PATH}" \
+    --hub-url https://127.0.0.1:8443 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --metadata "${TEST_TMP}/meta.json" \
+    --ca-bundle "${TEST_TMP}/missing-ca.pem" \
+    --dry-run
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"ca-bundle file not found"* ]]
+}

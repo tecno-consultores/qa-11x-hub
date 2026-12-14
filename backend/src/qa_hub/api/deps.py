@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-"""FastAPI dependency injectors and atomic idempotent mutation helper."""
+"""FastAPI dependency injectors, KeyDB rate limiting, and atomic idempotent mutation helper."""
 
 from __future__ import annotations
 
@@ -24,6 +24,11 @@ from qa_hub.services.idempotency import (
     IdempotencyScope,
     compute_request_hash,
     validate_idempotency_key,
+)
+from qa_hub.services.rate_limit import (
+    check_auth_failure_limit,
+    enforce_ingest_rate_limit,
+    record_auth_failure,
 )
 
 
@@ -65,13 +70,36 @@ def _extract_bearer_token(authorization: str | None) -> str:
     return parts[1].strip()
 
 
+def _resolve_client_id(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
 async def get_auth_context(
+    request: Request,
     session: AsyncSession = Depends(get_db_session),
     authorization: str | None = Header(default=None),
+    cache: AsyncCacheClient = Depends(get_cache_client),
+    settings: Settings = Depends(get_app_settings),
 ) -> AuthContext:
-    """Authenticate Bearer API token and pin PostgreSQL 17 RLS tenant context."""
-    raw_token = _extract_bearer_token(authorization)
-    return await authenticate_bearer_token(session, raw_token)
+    """Authenticate Bearer API token with KeyDB 401 rate-limiting and RLS tenant pinning."""
+    client_id = _resolve_client_id(request)
+    await check_auth_failure_limit(cache, client_id, settings)
+    try:
+        raw_token = _extract_bearer_token(authorization)
+        return await authenticate_bearer_token(session, raw_token)
+    except AuthenticationError:
+        await record_auth_failure(cache, client_id, settings)
+        raise
+
+
+async def require_ingest_auth(
+    auth: AuthContext = Depends(get_auth_context),
+    cache: AsyncCacheClient = Depends(get_cache_client),
+    settings: Settings = Depends(get_app_settings),
+) -> AuthContext:
+    """Authenticate caller and enforce per-tenant KeyDB rate limit on /api/v1/ingest/*."""
+    await enforce_ingest_rate_limit(cache, auth.tenant_id, settings)
+    return auth
 
 
 def require_idempotency_key(

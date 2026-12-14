@@ -10,9 +10,12 @@
   ],
   "governanceDocs": {
     "CHANGELOG.md": "enabled",
+    "ROADMAP.md": "enabled",
     "TESTING.md": "enabled",
     "SECURITY.md": "enabled"
   },
   "ruleZeroEphemeralDocker": true,
-  "roadmapPolicy": "living"
+  "roadmapPolicy": "living",
+  "specsDir": "docs/specs/features",
+  "requireFeatureSpecs": true
 }

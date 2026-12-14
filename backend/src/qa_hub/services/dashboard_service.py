@@ -17,7 +17,7 @@ from qa_hub.schemas.repository import RepositorySummaryOut
 from qa_hub.security.rbac import READ_ROLES, AuthContext, assert_service_role
 from qa_hub.security.sanitize import neutralize_csv_cell
 from qa_hub.services.audit_service import verify_audit_chain
-from qa_hub.services.repo_service import list_repositories
+from qa_hub.services.repo_service import list_all_repositories
 
 _CSV_COLUMNS: tuple[str, ...] = (
     "slug",
@@ -35,6 +35,8 @@ _CSV_COLUMNS: tuple[str, ...] = (
     "latest_sarif_high",
     "latest_suppression_count",
     "fleet_drift_count",
+    "latest_ci_gate_verdict",
+    "latest_compliance_verdict",
 )
 
 
@@ -87,7 +89,7 @@ async def build_dashboard_summary(
 ) -> DashboardSummaryOut:
     """Compute consolidated tenant executive KPIs from security_invoker posture view."""
     assert_service_role(auth, READ_ROLES)
-    repos = await list_repositories(session, auth, latest_qa11x)
+    repos = await list_all_repositories(session, auth, latest_qa11x)
     total = len(repos)
     kpis = _aggregate_kpis(repos)
     merge_pct = round((kpis.merge_ready / total) * 100.0, 2) if total > 0 else 0.0
@@ -118,7 +120,7 @@ async def build_compliance_json(
     """Assemble downloadable JSON compliance snapshot for ISO 27001 / SOC 2 / STIG."""
     assert_service_role(auth, READ_ROLES)
     summary = await build_dashboard_summary(session, auth, latest_qa11x)
-    repos = await list_repositories(session, auth, latest_qa11x)
+    repos = await list_all_repositories(session, auth, latest_qa11x)
     worm_status = await verify_audit_chain(session, auth)
     return {
         "exported_at_utc": datetime.now(UTC).isoformat(),
@@ -135,7 +137,7 @@ async def build_compliance_csv(
 ) -> str:
     """Render compliance CSV neutralizing formula-injection prefixes (=, +, -, @)."""
     assert_service_role(auth, READ_ROLES)
-    repos = await list_repositories(session, auth, latest_qa11x)
+    repos = await list_all_repositories(session, auth, latest_qa11x)
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(_CSV_COLUMNS)

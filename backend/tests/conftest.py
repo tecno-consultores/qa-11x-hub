@@ -48,6 +48,15 @@ class InMemoryCache:
                 removed += 1
         return removed
 
+    async def incr(self, name: str) -> int:
+        current = int(self._store.get(name, "0")) + 1
+        self._store[name] = str(current)
+        return current
+
+    async def expire(self, name: str, time: int) -> bool:
+        _ = (name, time)
+        return True
+
     async def ping(self) -> bool:
         if not self.healthy:
             raise ConnectionError("KeyDB unreachable")
@@ -59,8 +68,9 @@ def build_signed_attestation(
     verdict: str = "APTO PARA MERGE",
     risk_level: str = "BAJO",
     hmac_key: str | None = None,
-    line_coverage: float = 97.5,
-    branch_coverage: float = 96.2,
+    manifest_sha256: str | None = "c" * 64,
+    line_coverage: float | None = 97.5,
+    branch_coverage: float | None = 96.2,
     blocking_reasons: list[str] | None = None,
 ) -> dict[str, Any]:
     """Produce a real pr_verdict_attestation.json using generate_pr_verdict.py rules."""
@@ -70,7 +80,7 @@ def build_signed_attestation(
         "git_head_sha": "a" * 40,
         "git_tree_sha": "b" * 40,
         "worktree_clean": True,
-        "manifest_sha256": "c" * 64,
+        "manifest_sha256": manifest_sha256,
         "verdict": verdict,
         "risk_level": risk_level,
         "changed_files": ["backend/src/qa_hub/main.py"],

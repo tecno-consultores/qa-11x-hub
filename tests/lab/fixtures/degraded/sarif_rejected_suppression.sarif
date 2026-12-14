@@ -1,0 +1,43 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "qa-11x-audit"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SEC-14",
+          "level": "error",
+          "properties": {
+            "security-severity": "not-a-number"
+          },
+          "message": {
+            "text": "Rejected suppression must stay active"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/src/qa_hub/db/models.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "suppressions": [
+            {
+              "kind": "inSource",
+              "status": "rejected",
+              "justification": "Reviewer rejected waiver"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

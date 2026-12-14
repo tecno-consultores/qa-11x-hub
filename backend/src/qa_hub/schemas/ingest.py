@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-"""Ingestion request and response schemas for attestations, SARIF, and fleet locks."""
+"""Ingestion request and response schemas for attestations, SARIF, fleet locks, metadata, compliance & CI gates."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ class AttestationIngestOut(StrictSchema):
     signature_status: str
     verdict: str
     risk_level: str
-    line_coverage_pct: float
-    branch_coverage_pct: float
+    line_coverage_pct: float | None
+    branch_coverage_pct: float | None
     git_head_sha: str
     ingested_at_utc: datetime
 
@@ -43,7 +43,7 @@ class SarifIngestIn(StrictSchema):
 
 
 class SarifIngestOut(StrictSchema):
-    """Persisted SARIF summary response."""
+    """Persisted SARIF summary response with cross-scan deduplication counts."""
 
     id: uuid.UUID
     repository_id: uuid.UUID
@@ -54,6 +54,9 @@ class SarifIngestOut(StrictSchema):
     medium_count: int
     low_count: int
     suppression_count: int
+    new_findings_count: int = 0
+    deduplicated_count: int = 0
+    active_suppression_max_age_days: int = 0
     ingested_at_utc: datetime
 
 
@@ -75,3 +78,67 @@ class FleetLockIngestOut(StrictSchema):
     images_count: int
     drift_count: int
     drifted_images: list[str]
+    deprecated_format: bool = False
+    certified_at: str | None = None
+
+
+class MetadataIngestIn(StrictSchema):
+    """Repository .qa-11x.json v3 posture ingestion request."""
+
+    repo_slug: str = Field(min_length=3, max_length=180)
+    metadata: dict[str, Any]
+    qa11x_version: str | None = Field(default=None, min_length=1, max_length=32)
+
+
+class MetadataIngestOut(StrictSchema):
+    """Updated repository posture response after ingesting .qa-11x.json v3."""
+
+    repository_id: uuid.UUID
+    repo_slug: str
+    declared_tier: str
+    qa11x_version: str
+    stacks: list[str]
+    updated_at_utc: datetime
+
+
+class ComplianceManifestIngestIn(StrictSchema):
+    """Metadata-only bundle-manifest.json (schema_version 1) ingestion request."""
+
+    repo_slug: str = Field(min_length=3, max_length=180)
+    manifest: dict[str, Any]
+
+
+class ComplianceManifestIngestOut(StrictSchema):
+    """Persisted metadata-only compliance bundle manifest response."""
+
+    id: uuid.UUID
+    repository_id: uuid.UUID
+    repo_slug: str
+    bundle_version: str
+    verdict: str
+    signature_status: str
+    manifest_sha256: str
+    files_count: int
+    resolved_counts: dict[str, int]
+    ingested_at_utc: datetime
+
+
+class CiGateIngestIn(StrictSchema):
+    """ci_gate_result.json (schema_version 1.0.0) ingestion request."""
+
+    repo_slug: str = Field(min_length=3, max_length=180)
+    ci_gate: dict[str, Any]
+
+
+class CiGateIngestOut(StrictSchema):
+    """Persisted CI gate run response."""
+
+    id: uuid.UUID
+    repository_id: uuid.UUID
+    repo_slug: str
+    provider: str
+    tier: str
+    verdict: str
+    exit_code: int
+    skipped_gates: int
+    ingested_at_utc: datetime

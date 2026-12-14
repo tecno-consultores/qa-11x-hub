@@ -170,3 +170,150 @@ def test_evaluate_fleet_lock_nominal_drift_and_invalid() -> None:
 
     with pytest.raises(FleetLockValidationError, match=r"Invalid fleet\.lock\.json"):
         evaluate_fleet_lock({"schema_version": "1.0", "images": []})
+
+
+def test_req_002_canonical_fleet_lock_v1_and_legacy_deprecation() -> None:  # REQ-002
+    digest_a = "sha256:" + ("a" * 64)
+    digest_b = "sha256:" + ("b" * 64)
+    canonical_lock = {
+        "schema_version": "1.0",
+        "manifest_sha256": "sha256:" + ("1" * 64),
+        "certified_at": "2026-12-14T10:00:00Z",
+        "images": [
+            {
+                "id": "python-uv-3.15",
+                "group": "qa-11x",
+                "repo": "sinfallas/base-python-uv",
+                "tag": "3.15",
+                "digest": digest_a,
+                "platforms": ["linux/amd64", "linux/arm64"],
+                "certified": True,
+                "source_dir": "docker-qa/python-uv",
+            },
+            {
+                "id": "keydb-sidecar",
+                "group": "third-party",
+                "repo": "eqalpha/keydb",
+                "tag": "latest",
+                "digest": digest_b,
+                "platforms": ["linux/amd64"],
+                "certified": False,
+            },
+        ],
+    }
+    report = evaluate_fleet_lock(canonical_lock)
+    assert report.deprecated_format is False
+    assert report.certified_at == "2026-12-14T10:00:00Z"
+    assert report.drift_count == 1
+    assert report.drifted_images == ["keydb-sidecar"]
+
+    with pytest.raises(FleetLockValidationError):
+        evaluate_fleet_lock({**canonical_lock, "unexpected": True})
+
+
+def test_req_003_sarif_r6_precedence_and_dedup() -> None:
+    """Verify REQ-003 unified 4-level precedence, rejected suppressions, and dedup."""
+    fp_a = "a" * 64
+    sarif_doc = {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "qa-11x-r6",
+                        "rules": [
+                            {
+                                "id": "RULE-HIGH",
+                                "properties": {"security-severity": "7.5"},
+                            },
+                            {
+                                "id": "RULE-MED",
+                                "properties": {"security-severity": "5.0"},
+                            },
+                            {
+                                "id": "RULE-LOW",
+                                "properties": {"severity": "INFO"},
+                            },
+                            {
+                                "id": "RULE-LVL",
+                                "defaultConfiguration": {"level": "note"},
+                            },
+                        ],
+                    }
+                },
+                "results": [
+                    {
+                        "ruleId": "RULE-HIGH",
+                        "properties": {"security-severity": "not-a-float"},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "src/a.py"},
+                                    "region": {"startLine": 10},
+                                }
+                            }
+                        ],
+                        "partialFingerprints": {"primaryLocationLineHash": fp_a},
+                        "suppressions": [
+                            {"kind": "inSource", "status": "rejected"},
+                        ],
+                    },
+                    {
+                        "ruleId": "RULE-HIGH",
+                        "properties": {"severity": "CRITICAL"},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "src/a.py"},
+                                    "region": {"startLine": 10},
+                                }
+                            }
+                        ],
+                        "partialFingerprints": {"primaryLocationLineHash": fp_a},
+                    },
+                    {
+                        "ruleId": "RULE-MED",
+                        "properties": {"security-severity": "nan"},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "src/b.py"},
+                                    "region": {"startLine": 5},
+                                }
+                            }
+                        ],
+                    },
+                    {
+                        "ruleId": "RULE-LOW",
+                        "properties": {"security-severity": True},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "src/c.py"},
+                                    "region": {"startLine": 2},
+                                }
+                            }
+                        ],
+                    },
+                    {
+                        "ruleId": "RULE-LVL",
+                        "properties": {"security-severity": "1.5"},
+                        "locations": [
+                            {
+                                "physicalLocation": {
+                                    "artifactLocation": {"uri": "src/d.py"},
+                                    "region": {"startLine": 1},
+                                }
+                            }
+                        ],
+                    },
+                ],
+            }
+        ],
+    }
+    summary = parse_sarif_report(sarif_doc, max_bytes=100_000)
+    assert summary.critical_count == 1
+    assert summary.medium_count == 1
+    assert summary.low_count == 2
+    assert summary.suppression_count == 0
+    assert len(summary.findings) == 4

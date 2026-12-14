@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-14T10:00:00Z",
+  "git_head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "git_tree_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "worktree_clean": false,
+  "manifest_sha256": null,
+  "verdict": "APTO PARA MERGE",
+  "risk_level": "BAJO",
+  "changed_files": [
+    "backend/src/qa_hub/domain/attestation.py"
+  ],
+  "ast_dependents": [],
+  "qa_evidence_stages": [
+    "lint"
+  ],
+  "release_gate": {
+    "decision": "GO",
+    "scope": "full"
+  },
+  "diff_coverage": {
+    "status": "PASS",
+    "line_coverage_pct": 98.2,
+    "branch_coverage_pct": 96.4
+  },
+  "breaker_health": {
+    "blocked": false,
+    "max_streak": 0,
+    "total_oscillations": 0
+  },
+  "blocking_reasons": [],
+  "attestation_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "hmac_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+}

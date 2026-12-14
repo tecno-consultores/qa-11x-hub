@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+# Isolated internal:true Compose overlay for `make qa-lab-live` (QA_OFFLINE=1, zero external egress).
+
+services:
+  qa-backend:
+    volumes:
+      - ./tests/lab:/tests-lab:ro
+
+networks:
+  default:
+    driver: bridge
+    internal: true

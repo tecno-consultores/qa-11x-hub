@@ -36,6 +36,7 @@ from qa_hub.security.vault import (
     zeroize_buffer,
 )
 from qa_hub.services.audit_service import AuditWriteInput, write_worm_audit
+from qa_hub.services.governance_ingest_service import sync_sarif_findings
 from qa_hub.services.repo_service import ResourceNotFoundError
 
 _REJECTED_STATUSES = frozenset(
@@ -105,12 +106,7 @@ def _build_attestation_entity(
     ingested_at: datetime,
 ) -> Attestation:
     env = verification.parsed
-    if (
-        env is None
-        or verification.generated_at is None
-        or verification.line_coverage_decimal is None
-        or verification.branch_coverage_decimal is None
-    ):
+    if env is None or verification.generated_at is None:
         raise AttestationRejectedError(
             SignatureStatus.INVALID_SCHEMA, "Parsed attestation fields missing"
         )
@@ -207,8 +203,16 @@ async def ingest_attestation(
         signature_status=record.signature_status,
         verdict=record.verdict,
         risk_level=record.risk_level,
-        line_coverage_pct=float(record.line_coverage_pct),
-        branch_coverage_pct=float(record.branch_coverage_pct),
+        line_coverage_pct=(
+            float(record.line_coverage_pct)
+            if record.line_coverage_pct is not None
+            else None
+        ),
+        branch_coverage_pct=(
+            float(record.branch_coverage_pct)
+            if record.branch_coverage_pct is not None
+            else None
+        ),
         git_head_sha=record.git_head_sha,
         ingested_at_utc=now,
     )
@@ -240,6 +244,7 @@ async def ingest_sarif(
         created_at=now,
     )
     session.add(report)
+    sync_stats = await sync_sarif_findings(session, ctx.auth, repo.id, summary.findings)
     await session.flush()
     await write_worm_audit(
         session,
@@ -253,6 +258,8 @@ async def ingest_sarif(
                 "critical": summary.critical_count,
                 "high": summary.high_count,
                 "suppressions": summary.suppression_count,
+                "new_findings": sync_stats.new_findings,
+                "deduplicated": sync_stats.deduplicated,
             },
         ),
     )
@@ -266,6 +273,9 @@ async def ingest_sarif(
         medium_count=report.medium_count,
         low_count=report.low_count,
         suppression_count=report.suppression_count,
+        new_findings_count=sync_stats.new_findings,
+        deduplicated_count=sync_stats.deduplicated,
+        active_suppression_max_age_days=sync_stats.max_suppression_age_days,
         ingested_at_utc=now,
     )
 
@@ -296,6 +306,7 @@ async def ingest_fleet_lock(
                 "fleet_version": drift.fleet_version,
                 "fleet_lock_sha256": drift.fleet_lock_sha256,
                 "drift_count": drift.drift_count,
+                "deprecated_format": drift.deprecated_format,
             },
         ),
     )
@@ -307,4 +318,6 @@ async def ingest_fleet_lock(
         images_count=drift.images_count,
         drift_count=drift.drift_count,
         drifted_images=drift.drifted_images,
+        deprecated_format=drift.deprecated_format,
+        certified_at=drift.certified_at,
     )

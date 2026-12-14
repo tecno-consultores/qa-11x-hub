@@ -195,3 +195,202 @@ Feature: QA-11X Hub Black-Box HTTP Contracts (OSHP, RBAC, Idempotency, Attestati
     Then status 200
     And match response.valid == true
     And assert response.checked_entries >= 3
+
+  @REQ-001 @REQ-002 @REQ-003 @REQ-004 @REQ-005 @REQ-008
+  Scenario: 5. v0.2.0-v0.3.0 interop contracts (R1 null manifest, R2 fleet 1.0, R6 SARIF dedup, metadata, compliance-manifest, ci-gate, token revoke RBAC, /metrics isolation)
+    * def repoSlug = 'karate/v030-' + java.util.UUID.randomUUID().toString().substring(0, 8)
+    Given path '/api/v1/repositories'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = newIdemKey()
+    And request { slug: '#(repoSlug)', display_name: 'Karate v030 Repo', declared_tier: 'standard', qa11x_version: '3.20.0' }
+    When method post
+    Then status 201
+    * def v030RepoId = response.repository_id
+
+    * def sha256Hex =
+      """
+      function(text) {
+        var md = java.security.MessageDigest.getInstance('SHA-256');
+        var digest = md.digest(new java.lang.String(text).getBytes('UTF-8'));
+        var sb = new java.lang.StringBuilder();
+        for (var i = 0; i < digest.length; i++) {
+          sb.append(java.lang.String.format('%02x', digest[i] & 0xff));
+        }
+        return sb.toString();
+      }
+      """
+
+    # R1 (REQ-001): manifest_sha256: null accepted with canonical SHA-256
+    * def nullCore = '{"ast_dependents":[],"blocking_reasons":[],"breaker_health":{"blocked":false,"max_streak":0,"total_oscillations":0},"changed_files":["src/app.py"],"diff_coverage":{"branch_coverage_pct":96.0,"line_coverage_pct":98.0,"status":"PASS"},"generated_at_utc":"2026-12-14T10:00:00Z","git_head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","git_tree_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","manifest_sha256":null,"qa_evidence_stages":["lint","unit"],"release_gate":{"decision":"GO","scope":"full"},"risk_level":"BAJO","schema_version":1,"verdict":"APTO PARA MERGE","worktree_clean":true}'
+    * def nullAtt = karate.fromString(nullCore)
+    * set nullAtt.attestation_sha256 = sha256Hex(nullCore)
+    Given path '/api/v1/ingest/attestation'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', attestation: '#(nullAtt)' }
+    When method post
+    Then status 201
+    And match header X-Frame-Options == 'DENY'
+
+    # R2 (REQ-002): canonical qa-11x-fleet-sync 1.0 fleet.lock.json
+    Given path '/api/v1/ingest/fleet-lock'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', manifest_sha256: 'sha256:1111111111111111111111111111111111111111111111111111111111111111', certified_at: '2026-12-14T10:00:00Z', images: [{ id: 'python-uv-3.15', group: 'qa-11x', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653', platforms: ['linux/amd64', 'linux/arm64'], certified: true }] } }
+    When method post
+    Then status 201
+    And match response.drift_count == 0
+    And match response.deprecated_format == false
+
+    # R6 (REQ-003): rejected suppression active + cross-scan dedup + SEC-06 snippet block
+    * def sarifBody = { version: '2.1.0', runs: [{ tool: { driver: { name: 'qa-11x-r6' } }, results: [{ ruleId: 'SEC-08', level: 'error', properties: { 'security-severity': 'invalid' }, locations: [{ physicalLocation: { artifactLocation: { uri: 'backend/src/qa_hub/main.py' }, region: { startLine: 12 } } }], suppressions: [{ kind: 'inSource', status: 'rejected' }] }] }] }
+    Given path '/api/v1/ingest/sarif'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', sarif: '#(sarifBody)' }
+    When method post
+    Then status 201
+    And match response.high_count == 1
+    And match response.suppression_count == 0
+    And match response.new_findings_count == 1
+
+    Given path '/api/v1/ingest/sarif'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', sarif: '#(sarifBody)' }
+    When method post
+    Then status 201
+    And match response.deduplicated_count == 1
+
+    # REQ-004: POST /api/v1/ingest/metadata (201, 200 replay, 409 conflict, 403 auditor)
+    * def metaIdem = newIdemKey()
+    * def metaReq = { repo_slug: '#(repoSlug)', qa11x_version: '3.20.1', metadata: { schemaVersion: 3, tier: 'enterprise', stacks: ['fastapi', 'vue3'], ruleZeroEphemeralDocker: true } }
+    Given path '/api/v1/ingest/metadata'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = metaIdem
+    And request metaReq
+    When method post
+    Then status 201
+    And match response.declared_tier == 'enterprise'
+    And match header X-Content-Type-Options == 'nosniff'
+
+    Given path '/api/v1/ingest/metadata'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = metaIdem
+    And request metaReq
+    When method post
+    Then status 200
+    And match header X-Idempotency-Replayed == 'true'
+
+    Given path '/api/v1/ingest/metadata'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = metaIdem
+    And request { repo_slug: '#(repoSlug)', qa11x_version: '3.20.1', metadata: { schemaVersion: 3, tier: 'starter', stacks: [] } }
+    When method post
+    Then status 409
+
+    Given path '/api/v1/ingest/metadata'
+    And header Authorization = 'Bearer ' + auditorToken
+    And header Idempotency-Key = newIdemKey()
+    And request metaReq
+    When method post
+    Then status 403
+
+    # REQ-004: POST /api/v1/ingest/compliance-manifest (201, 200 replay, 409 conflict, 403 auditor)
+    * def cmCore = '{"bundle_version":"0.2.0","commit_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":[{"path":"oscal-assessment-results.json","sha256":"1111111111111111111111111111111111111111111111111111111111111111","size_bytes":512}],"generated_at_utc":"2026-12-14T10:00:00Z","repository":"' + repoSlug + '","schema_version":1,"verdict":"APTO PARA MERGE"}'
+    * def cmDoc = karate.fromString(cmCore)
+    * set cmDoc.manifest_sha256 = sha256Hex(cmCore)
+    * def cmIdem = newIdemKey()
+    Given path '/api/v1/ingest/compliance-manifest'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = cmIdem
+    And request { repo_slug: '#(repoSlug)', manifest: '#(cmDoc)' }
+    When method post
+    Then status 201
+    And match response.signature_status == 'VERIFIED_SHA256_ONLY'
+    And match header X-Frame-Options == 'DENY'
+
+    Given path '/api/v1/ingest/compliance-manifest'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = cmIdem
+    And request { repo_slug: '#(repoSlug)', manifest: '#(cmDoc)' }
+    When method post
+    Then status 200
+    And match header X-Idempotency-Replayed == 'true'
+
+    Given path '/api/v1/ingest/compliance-manifest'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = cmIdem
+    And request { repo_slug: '#(repoSlug)', manifest: { schema_version: 1 } }
+    When method post
+    Then status 409
+
+    Given path '/api/v1/ingest/compliance-manifest'
+    And header Authorization = 'Bearer ' + auditorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', manifest: '#(cmDoc)' }
+    When method post
+    Then status 403
+
+    # REQ-004: POST /api/v1/ingest/ci-gate (201, 200 replay, 409 conflict, 403 auditor)
+    * def ciIdem = newIdemKey()
+    * def ciPayload = { repo_slug: '#(repoSlug)', ci_gate: { schema_version: '1.0.0', provider: 'gitlab', tier: 'enterprise', lang: 'en', verdict: 'PASS', exit_code: 0, skipped_gates: 0 } }
+    Given path '/api/v1/ingest/ci-gate'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = ciIdem
+    And request ciPayload
+    When method post
+    Then status 201
+    And match response.verdict == 'PASS'
+    And match header Strict-Transport-Security contains 'max-age='
+
+    Given path '/api/v1/ingest/ci-gate'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = ciIdem
+    And request ciPayload
+    When method post
+    Then status 200
+    And match header X-Idempotency-Replayed == 'true'
+
+    Given path '/api/v1/ingest/ci-gate'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = ciIdem
+    And request { repo_slug: '#(repoSlug)', ci_gate: { schema_version: '1.0.0', provider: 'azure', tier: 'enterprise', lang: 'en', verdict: 'FAIL', exit_code: 1, skipped_gates: 0 } }
+    When method post
+    Then status 409
+
+    Given path '/api/v1/ingest/ci-gate'
+    And header Authorization = 'Bearer ' + auditorToken
+    And header Idempotency-Key = newIdemKey()
+    And request ciPayload
+    When method post
+    Then status 403
+
+    # REQ-004: Token revocation RBAC (403 non-owner, 404 unknown UUID for owner) & REQ-005 /metrics isolation
+    Given path '/api/v1/tokens/00000000-0000-0000-0000-000000000099/revoke'
+    And header Authorization = 'Bearer ' + auditorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { reason: 'forbidden' }
+    When method post
+    Then status 403
+
+    Given path '/api/v1/tokens/00000000-0000-0000-0000-000000000099/revoke'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = newIdemKey()
+    And request { reason: 'not-found-check' }
+    When method post
+    Then status 404
+
+    Given path '/metrics'
+    When method get
+    Then status 401
+
+    Given path '/metrics'
+    And header Authorization = 'Bearer ' + auditorToken
+    When method get
+    Then status 403
+
+    Given path '/metrics'
+    And header Authorization = 'Bearer ' + ownerToken
+    When method get
+    Then status 200

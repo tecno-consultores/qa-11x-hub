@@ -1,0 +1,79 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "qa-11x-audit",
+          "rules": [
+            {
+              "id": "SEC-08",
+              "properties": {
+                "security-severity": "7.5"
+              }
+            },
+            {
+              "id": "INFO-01",
+              "properties": {
+                "severity": "INFO"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SEC-08",
+          "level": "warning",
+          "message": {
+            "text": "Missing strict transport header"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/src/qa_hub/main.py"
+                },
+                "region": {
+                  "startLine": 42
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "c5f0b72cb4eb510e89a7a1804432567ae3a42085011b8c9200423f390c2d61a1"
+          }
+        },
+        {
+          "ruleId": "INFO-01",
+          "level": "note",
+          "message": {
+            "text": "Accepted suppression"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/src/qa_hub/config.py"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "0bb09bc50f0bb26fea4845d3487dcf8a7b2ffab5559b62ad1a0d18b98dda4d6c"
+          },
+          "suppressions": [
+            {
+              "kind": "inSource",
+              "status": "accepted",
+              "justification": "qa-11x-ignore ADR-002"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

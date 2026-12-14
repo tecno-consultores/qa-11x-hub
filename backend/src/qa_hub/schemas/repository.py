@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-"""Repository management and HMAC key rotation schemas."""
+"""Repository management, HMAC key rotation, and detailed posture schemas."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class RepositoryCreate(StrictSchema):
     slug: str = Field(min_length=3, max_length=180)
     display_name: str = Field(min_length=1, max_length=180)
     declared_tier: TierLiteral = "standard"
-    qa11x_version: str = Field(default="3.20.0", min_length=1, max_length=32)
+    qa11x_version: str = Field(default="3.20.1", min_length=1, max_length=32)
     hmac_key: str | None = Field(default=None, min_length=16, max_length=256)
 
 
@@ -66,6 +66,13 @@ class RepositorySummaryOut(StrictSchema):
     latest_sarif_medium: int
     latest_sarif_low: int
     latest_suppression_count: int
+    stacks: list[str] = Field(default_factory=list)
+    latest_ci_gate_verdict: str | None = None
+    latest_ci_gate_provider: str | None = None
+    latest_ci_gate_at: datetime | None = None
+    latest_compliance_verdict: str | None = None
+    latest_compliance_sha256: str | None = None
+    latest_compliance_at: datetime | None = None
 
 
 class AttestationItemOut(StrictSchema):
@@ -77,8 +84,8 @@ class AttestationItemOut(StrictSchema):
     verdict: str
     risk_level: str
     signature_status: str
-    line_coverage_pct: float
-    branch_coverage_pct: float
+    line_coverage_pct: float | None
+    branch_coverage_pct: float | None
     release_gate_decision: str
     breaker_blocked: bool
     qa_evidence_stages: list[str]
@@ -99,9 +106,50 @@ class SarifHistoryItemOut(StrictSchema):
     rules_summary: list[dict[str, Any]]
 
 
+class SuppressionAgingItemOut(StrictSchema):
+    """Zero-source active qa-11x-ignore suppression age record."""
+
+    fingerprint: str
+    rule_id: str
+    artifact_uri: str
+    first_seen_at: datetime
+    last_seen_at: datetime
+    age_days: int
+    justification: str | None
+
+
+class CiGateHistoryItemOut(StrictSchema):
+    """Recorded CI gate summary for repository detail view."""
+
+    id: uuid.UUID
+    created_at: datetime
+    provider: str
+    tier: str
+    verdict: str
+    exit_code: int
+    skipped_gates: int
+
+
+class ComplianceManifestHistoryItemOut(StrictSchema):
+    """Recorded metadata-only compliance bundle manifest summary."""
+
+    id: uuid.UUID
+    created_at: datetime
+    bundle_version: str
+    verdict: str
+    signature_status: str
+    manifest_sha256: str
+    files_count: int
+
+
 class RepositoryDetailOut(StrictSchema):
-    """Detailed repository posture, attestation history, and SARIF trends."""
+    """Detailed repository posture, attestations, SARIF trends, CI gates, and compliance manifests."""
 
     repository: RepositorySummaryOut
     attestations: list[AttestationItemOut]
     sarif_reports: list[SarifHistoryItemOut]
+    suppression_aging: list[SuppressionAgingItemOut] = Field(default_factory=list)
+    ci_gate_runs: list[CiGateHistoryItemOut] = Field(default_factory=list)
+    compliance_manifests: list[ComplianceManifestHistoryItemOut] = Field(
+        default_factory=list
+    )

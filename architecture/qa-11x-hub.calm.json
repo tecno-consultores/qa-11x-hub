@@ -3,8 +3,8 @@
   "metadata": [
     {
       "qa-11x": {
-        "standard": "QA-11X v3.20",
-        "version": "0.1.0",
+        "standard": "QA-11X v3.20.1",
+        "version": "0.3.0",
         "project": "qa-11x-hub",
         "tier": "enterprise",
         "owner": "Tecno Consultores"
@@ -16,7 +16,7 @@
       "unique-id": "hub-frontend-vue3",
       "node-type": "service",
       "name": "QA-11X Hub Frontend (Vue 3 + Nginx Unprivileged)",
-      "description": "Vue 3 TypeScript executive governance dashboard served by nginxinc/nginx-unprivileged with strict OWASP OSHP headers, dark/light WCAG 2.1 AA parity, and zero v-html.",
+      "description": "Vue 3 TypeScript executive governance dashboard served by nginxinc/nginx-unprivileged with client_max_body_size 3m, /metrics denied (404), strict OWASP OSHP headers, dark/light WCAG 2.1 AA parity, and zero v-html.",
       "interfaces": [
         {
           "unique-id": "ui-http-8080"
@@ -30,7 +30,7 @@
       "unique-id": "hub-api-fastapi",
       "node-type": "service",
       "name": "QA-11X Hub API (FastAPI + AES-256-GCM Vault)",
-      "description": "Multi-tenant FastAPI control plane enforcing service-layer RBAC, SHA-256/HMAC-SHA256 attestation verification, SARIF v2.1.0 zero-source-code ingestion, fleet.lock drift detection, and FIPS AES-256-GCM Vault cryptography.",
+      "description": "Multi-tenant FastAPI control plane enforcing service-layer RBAC, duplicate JSON key rejection, SHA-256/HMAC-SHA256 attestation & compliance-manifest verification, R6 SARIF v2.1.0 deduplication & suppression aging, R2 fleet.lock v1.0 drift detection, CI gate recording, owner-scoped token revocation, owner-only /metrics isolation, and FIPS AES-256-GCM Vault cryptography.",
       "interfaces": [
         {
           "unique-id": "api-http-8000"
@@ -58,7 +58,7 @@
       "unique-id": "keydb-idempotency-cache",
       "node-type": "database",
       "name": "KeyDB Atomic Idempotency & Rate-Limit Cache",
-      "description": "Hardened read-only KeyDB in-memory engine enforcing atomic SET NX EX Idempotency-Key locks and request payload conflict detection.",
+      "description": "Hardened read-only KeyDB in-memory engine enforcing atomic SET NX EX Idempotency-Key locks, payload conflict detection, and sliding/fixed-window rate limiting on 401 auth failures and /api/v1/ingest/*.",
       "interfaces": [
         {
           "unique-id": "keydb-6379"
@@ -69,7 +69,7 @@
       "unique-id": "hub-ingest-cli",
       "node-type": "actor",
       "name": "QA-11X Hub Local Ingest CLI (scripts/hub-ingest.sh)",
-      "description": "Rule Zero Docker CLI wrapper executing a Python 3.15 stdlib client to push signed attestations, SARIF summaries, and fleet.lock.json using deterministic Idempotency-Key headers without uploading source code.",
+      "description": "Rule Zero Docker CLI wrapper executing a Python 3.15 stdlib client with --strip-snippets, duplicate-key rejection, and optional --ca-bundle TLS to push signed attestations, SARIF v2.1.0, fleet.lock.json, .qa-11x.json metadata, bundle-manifest.json, and ci_gate_result.json using deterministic Idempotency-Key headers without uploading source code.",
       "interfaces": [
         {
           "unique-id": "cli-https-ingest"

@@ -9,25 +9,42 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from prometheus_fastapi_instrumentator import Instrumentator
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from qa_hub import __version__
-from qa_hub.api import audit, dashboard, health, ingest, repositories
-from qa_hub.config import Settings, get_settings
+from qa_hub.api import (
+    audit,
+    dashboard,
+    health,
+    ingest,
+    ingest_governance,
+    repositories,
+    tokens,
+)
+from qa_hub.api.deps import get_auth_context
+from qa_hub.config import Settings, get_settings, validate_production_secrets
 from qa_hub.db.session import create_engine_and_sessionmaker
 from qa_hub.domain.fleet_lock import FleetLockValidationError
+from qa_hub.domain.governance import GovernancePayloadError
 from qa_hub.domain.sarif import SarifValidationError
+from qa_hub.security.json_strict import DuplicateJsonKeyError, StrictJsonBodyMiddleware
 from qa_hub.security.middleware import (
     OSHP_HEADERS,
     OshpHeadersMiddleware,
     build_validation_error_response,
 )
-from qa_hub.security.rbac import AuthorizationError
+from qa_hub.security.rbac import (
+    ADMIN_ROLES,
+    AuthContext,
+    AuthorizationError,
+    assert_service_role,
+)
 from qa_hub.security.sanitize import TokenRedactingFilter
 from qa_hub.security.vault import VaultService
 from qa_hub.services.auth_service import AuthenticationError
@@ -37,6 +54,7 @@ from qa_hub.services.idempotency import (
     IdempotencyKeyError,
 )
 from qa_hub.services.ingest_service import AttestationRejectedError
+from qa_hub.services.rate_limit import RateLimitExceededError
 from qa_hub.services.repo_service import DuplicateResourceError, ResourceNotFoundError
 
 _EXCEPTION_STATUS_TABLE: tuple[tuple[type[Exception], int], ...] = (
@@ -46,6 +64,8 @@ _EXCEPTION_STATUS_TABLE: tuple[tuple[type[Exception], int], ...] = (
     (IdempotencyKeyError, 400),
     (IdempotencyConflictError, 409),
     (DuplicateResourceError, 409),
+    (DuplicateJsonKeyError, 422),
+    (GovernancePayloadError, 422),
     (SarifValidationError, 422),
     (FleetLockValidationError, 422),
     (ValueError, 422),
@@ -71,12 +91,18 @@ def _configure_logging(log_level: str) -> None:
 
 
 def _error_json(
-    status_code: int, detail: str, extra: dict[str, str] | None = None
+    status_code: int,
+    detail: str,
+    extra: dict[str, str] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     content: dict[str, str] = {"detail": detail}
     if extra:
         content.update(extra)
-    return JSONResponse(status_code=status_code, content=content, headers=OSHP_HEADERS)
+    merged_headers = {**OSHP_HEADERS, **(headers or {})}
+    return JSONResponse(
+        status_code=status_code, content=content, headers=merged_headers
+    )
 
 
 def _make_status_handler(
@@ -94,6 +120,11 @@ def _handle_attestation_rejected(_request: Request, exc: Exception) -> JSONRespo
     return _error_json(422, str(exc))
 
 
+def _handle_rate_limited(_request: Request, exc: Exception) -> JSONResponse:
+    retry_after = exc.retry_after if isinstance(exc, RateLimitExceededError) else 60
+    return _error_json(429, str(exc), headers={"Retry-After": str(retry_after)})
+
+
 def _make_validation_handler(
     is_production: bool,
 ) -> Callable[[Request, Exception], JSONResponse]:
@@ -105,11 +136,14 @@ def _make_validation_handler(
     return _handler
 
 
-def _register_exception_handlers(app: FastAPI, settings: Settings) -> None:
+def _register_exception_handlers(app_instance: FastAPI, settings: Settings) -> None:
     for exc_type, status_code in _EXCEPTION_STATUS_TABLE:
-        app.add_exception_handler(exc_type, _make_status_handler(status_code))
-    app.add_exception_handler(AttestationRejectedError, _handle_attestation_rejected)
-    app.add_exception_handler(
+        app_instance.add_exception_handler(exc_type, _make_status_handler(status_code))
+    app_instance.add_exception_handler(
+        AttestationRejectedError, _handle_attestation_rejected
+    )
+    app_instance.add_exception_handler(RateLimitExceededError, _handle_rate_limited)
+    app_instance.add_exception_handler(
         RequestValidationError, _make_validation_handler(settings.is_production)
     )
 
@@ -170,10 +204,23 @@ def _instantiate_fastapi(
     )
 
 
+def _register_protected_metrics(application: FastAPI) -> None:
+    Instrumentator().instrument(application)
+
+    # api-parity-ignore: Owner-only internal Prometheus metrics endpoint
+    @application.get("/metrics", include_in_schema=False)
+    async def get_metrics(
+        auth: AuthContext = Depends(get_auth_context),
+    ) -> Response:
+        assert_service_role(auth, ADMIN_ROLES)
+        return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 def create_app(overrides: AppOverrides | None = None) -> FastAPI:
     """Create configured FastAPI application instance."""
     ov = overrides or AppOverrides()
     settings = ov.settings or get_settings()
+    validate_production_secrets(settings)
     _configure_logging(settings.hub_log_level)
 
     application = _instantiate_fastapi(
@@ -181,17 +228,19 @@ def create_app(overrides: AppOverrides | None = None) -> FastAPI:
         lifespan=_make_lifespan(settings, ov),
     )
     application.add_middleware(OshpHeadersMiddleware)
+    application.add_middleware(
+        StrictJsonBodyMiddleware, is_production=settings.is_production
+    )
     _register_exception_handlers(application, settings)
 
     application.include_router(health.router)
     application.include_router(repositories.router)
     application.include_router(ingest.router)
+    application.include_router(ingest_governance.router)
+    application.include_router(tokens.router)
     application.include_router(dashboard.router)
     application.include_router(audit.router)
-
-    Instrumentator().instrument(application).expose(
-        application, include_in_schema=False
-    )
+    _register_protected_metrics(application)
     return application
 
 

@@ -50,6 +50,13 @@ export interface RepositorySummary {
   latest_sarif_medium: number;
   latest_sarif_low: number;
   latest_suppression_count: number;
+  stacks?: string[];
+  latest_ci_gate_verdict?: 'PASS' | 'FAIL' | 'SKIPPED' | null;
+  latest_ci_gate_provider?: string | null;
+  latest_ci_gate_at?: string | null;
+  latest_compliance_verdict?: string | null;
+  latest_compliance_sha256?: string | null;
+  latest_compliance_at?: string | null;
 }
 
 export interface AttestationItem {
@@ -59,8 +66,8 @@ export interface AttestationItem {
   verdict: string;
   risk_level: string;
   signature_status: string;
-  line_coverage_pct: number;
-  branch_coverage_pct: number;
+  line_coverage_pct: number | null;
+  branch_coverage_pct: number | null;
   release_gate_decision: string;
   breaker_blocked: boolean;
   qa_evidence_stages: string[];
@@ -87,10 +94,43 @@ export interface SarifHistoryItem {
   rules_summary: SarifRuleSummary[];
 }
 
+export interface SuppressionAgingItem {
+  fingerprint: string;
+  rule_id: string;
+  artifact_uri: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  age_days: number;
+  justification: string | null;
+}
+
+export interface CiGateHistoryItem {
+  id: string;
+  created_at: string;
+  provider: string;
+  tier: string;
+  verdict: string;
+  exit_code: number;
+  skipped_gates: number;
+}
+
+export interface ComplianceManifestHistoryItem {
+  id: string;
+  created_at: string;
+  bundle_version: string;
+  verdict: string;
+  signature_status: string;
+  manifest_sha256: string;
+  files_count: number;
+}
+
 export interface RepositoryDetail {
   repository: RepositorySummary;
   attestations: AttestationItem[];
   sarif_reports: SarifHistoryItem[];
+  suppression_aging?: SuppressionAgingItem[];
+  ci_gate_runs?: CiGateHistoryItem[];
+  compliance_manifests?: ComplianceManifestHistoryItem[];
 }
 
 export interface AuditLogEntry {

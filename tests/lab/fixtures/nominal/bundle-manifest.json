@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "bundle_version": "0.2.0",
+  "generated_at_utc": "2026-12-14T10:00:00Z",
+  "repository": "tecno-consultores/qa-11x-hub",
+  "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "verdict": "APTO PARA MERGE",
+  "files": [
+    {
+      "path": "oscal-assessment-results.json",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size_bytes": 2048
+    },
+    {
+      "path": "provenance.intoto.jsonl",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size_bytes": 1024
+    }
+  ],
+  "manifest_sha256": "ff0069a9c5aa16f1b81a217d0ff4cfae90dea241a3e3b7218cd28ba106f898e5"
+}

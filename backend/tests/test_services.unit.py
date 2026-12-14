@@ -546,11 +546,14 @@ async def test_repo_ingest_and_dashboard_services_trimodal(
                 _mappings_first(posture_row),
                 _scalars_result([att_entity]),
                 _scalars_result([sarif_entity]),
+                _scalars_result([]),
+                _scalars_result([]),
+                _scalars_result([]),
             ]
         ),
         auditor_auth,
         repo_obj.id,
-        "3.20.0",
+        "3.20.1",
     )
     assert detail.repository.slug == repo_obj.slug
     assert len(detail.attestations) == 1
@@ -590,7 +593,12 @@ async def test_repo_ingest_and_dashboard_services_trimodal(
 
     # Ingest SARIF and fleet lock
     sarif_sess = _make_fake_session(
-        [_scalar_result(repo_obj), _scalar_result(None), _scalar_result(None)]
+        [
+            _scalar_result(repo_obj),
+            _scalars_result([]),
+            _scalar_result(None),
+            _scalar_result(None),
+        ]
     )
     sarif_out = await ingest_sarif(
         sarif_sess,

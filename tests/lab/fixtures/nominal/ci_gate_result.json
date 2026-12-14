@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "provider": "gitlab",
+  "tier": "enterprise",
+  "lang": "en",
+  "blast_plan_tier": "full",
+  "estimated_savings_pct": 35,
+  "graph": "fresh",
+  "skipped_gates": 0,
+  "sarif_path": ".agents/artifacts/qa-11x-audit.sarif",
+  "verdict_sha": "e5818abd85c0",
+  "exports": "gl-sast-report.json",
+  "verdict": "PASS",
+  "exit_code": 0
+}

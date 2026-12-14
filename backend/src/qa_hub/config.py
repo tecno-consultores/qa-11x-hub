@@ -10,6 +10,18 @@ from functools import lru_cache
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_PLACEHOLDER_VAULT_KEYS = frozenset(
+    {
+        "",
+        "cGxhY2Vob2xkZXItdmF1bHQta2V5LTMyLWJ5dGVzISE=",
+    }
+)
+_PLACEHOLDER_DB_MARKERS = (
+    "placeholder_migrator_password_change_me",
+    "qa_migrator_password",
+    ":app_password@",
+)
+
 
 class Settings(BaseSettings):
     """Typed runtime configuration for QA-11X Hub."""
@@ -26,18 +38,32 @@ class Settings(BaseSettings):
         default="postgresql+asyncpg://app_runtime_user:app_password@postgres:5432/qa_hub_db",
         alias="DATABASE_URL",
     )
+    migration_database_url: str = Field(default="", alias="MIGRATION_DATABASE_URL")
+    postgres_password: str = Field(default="", alias="POSTGRES_PASSWORD")
     redis_url: str = Field(default="redis://keydb:6379/0", alias="REDIS_URL")
     hub_vault_key: str = Field(default="", alias="HUB_VAULT_KEY")
     hub_vault_key_id: str = Field(default="v1", alias="HUB_VAULT_KEY_ID")
     hub_vault_previous_keys: str = Field(default="{}", alias="HUB_VAULT_PREVIOUS_KEYS")
     hub_latest_qa11x_version: str = Field(
-        default="3.20.0", alias="HUB_LATEST_QA11X_VERSION"
+        default="3.20.1", alias="HUB_LATEST_QA11X_VERSION"
     )
     hub_max_sarif_bytes: int = Field(default=2_097_152, alias="HUB_MAX_SARIF_BYTES")
     idempotency_ttl_seconds: int = Field(
         default=86_400, alias="IDEMPOTENCY_TTL_SECONDS"
     )
     idempotency_lock_seconds: int = Field(default=30, alias="IDEMPOTENCY_LOCK_SECONDS")
+    hub_rate_limit_auth_fail_max: int = Field(
+        default=20, ge=1, alias="HUB_RATE_LIMIT_AUTH_FAIL_MAX"
+    )
+    hub_rate_limit_auth_fail_window_seconds: int = Field(
+        default=60, ge=1, alias="HUB_RATE_LIMIT_AUTH_FAIL_WINDOW_SECONDS"
+    )
+    hub_rate_limit_ingest_max: int = Field(
+        default=120, ge=1, alias="HUB_RATE_LIMIT_INGEST_MAX"
+    )
+    hub_rate_limit_ingest_window_seconds: int = Field(
+        default=60, ge=1, alias="HUB_RATE_LIMIT_INGEST_WINDOW_SECONDS"
+    )
 
     @property
     def is_production(self) -> bool:
@@ -53,6 +79,41 @@ class Settings(BaseSettings):
         if not isinstance(parsed, dict):
             raise ValueError("HUB_VAULT_PREVIOUS_KEYS must be a JSON object")
         return {str(k): str(v) for k, v in parsed.items()}
+
+
+def _has_placeholder_secret(value: str) -> bool:
+    lowered = value.lower()
+    return "placeholder" in lowered or any(
+        marker in lowered for marker in _PLACEHOLDER_DB_MARKERS
+    )
+
+
+def _validate_vault_secret(vault_key: str) -> None:
+    cleaned = vault_key.strip()
+    if cleaned in _PLACEHOLDER_VAULT_KEYS or "placeholder" in cleaned.lower():
+        raise ValueError(
+            "APP_ENV=production forbids missing or placeholder HUB_VAULT_KEY"
+        )
+
+
+def _validate_db_secrets(settings: Settings) -> None:
+    candidates = (
+        settings.database_url,
+        settings.postgres_password,
+        settings.migration_database_url,
+    )
+    if any(_has_placeholder_secret(item) for item in candidates):
+        raise ValueError(
+            "APP_ENV=production forbids default or placeholder PostgreSQL credentials"
+        )
+
+
+def validate_production_secrets(settings: Settings) -> None:
+    """Fail closed in APP_ENV=production when Vault or PostgreSQL secrets use defaults."""
+    if not settings.is_production:
+        return
+    _validate_vault_secret(settings.hub_vault_key)
+    _validate_db_secrets(settings)
 
 
 @lru_cache(maxsize=1)
