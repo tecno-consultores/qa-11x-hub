@@ -7,6 +7,9 @@ All notable changes to `qa-11x-hub` are documented in this file following [Keep 
 
 ## [Unreleased]
 
+### Added
+- Bilingual community governance files ([`CONTRIBUTING.md`](CONTRIBUTING.md) / [`CONTRIBUTING.es.md`](CONTRIBUTING.es.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) / [`CODE_OF_CONDUCT.es.md`](CODE_OF_CONDUCT.es.md)).
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
