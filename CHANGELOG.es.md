@@ -7,6 +7,8 @@ Todos los cambios relevantes de `qa-11x-hub` se documentan en este archivo sigui
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Agregado
 - **Hito 1 Graduado (`v0.2.0`) — Interoperabilidad P0, Hardening Cero-Código y Laboratorio Embebido:**
   - Compatibilidad `R1` en `backend/src/qa_hub/domain/attestation.py`, modelos ORM y migración Alembic `20261214_0002`: admite `manifest_sha256: str | None` (`64-hex` minúscula cuando no es nulo) y porcentajes `diff_coverage` opcionales manteniendo la verificación canónica SHA-256 y HMAC-SHA256 en modo fail-closed (HTTP `422` + registro WORM de rechazo).

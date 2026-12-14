@@ -23,7 +23,7 @@ onMounted(() => {
     </main>
     <footer class="app-footer">
       <div class="app-footer-inner">
-        <span>QA-11X Hub v0.1.0 · Gobernanza DevSecOps Multi-Tenant (PG17 RLS + WORM)</span>
+        <span>QA-11X Hub v0.3.0 · Gobernanza DevSecOps Multi-Tenant (PG17 RLS + WORM)</span>
         <span>Licencia MIT · Cero subida de código fuente · Rule Zero Docker</span>
       </div>
     </footer>

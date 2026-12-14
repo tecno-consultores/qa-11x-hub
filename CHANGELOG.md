@@ -7,6 +7,8 @@ All notable changes to `qa-11x-hub` are documented in this file following [Keep 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 - **Graduated Milestone 1 (`v0.2.0`) — Interoperability P0, Zero-Source Hardening & Embedded Lab:**
   - `R1` compatibility in `backend/src/qa_hub/domain/attestation.py`, ORM models, and Alembic migration `20261214_0002`: accepts `manifest_sha256: str | None` (`64-hex` lowercase when non-null) and nullable `diff_coverage` percentages while keeping canonical SHA-256 and Vault HMAC-SHA256 verification fail-closed (HTTP `422` + WORM rejection log).
