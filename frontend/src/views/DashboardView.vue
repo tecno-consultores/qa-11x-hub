@@ -5,7 +5,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import KpiGrid from '@/components/KpiGrid.vue';
 import RepoPostureTable from '@/components/RepoPostureTable.vue';
-import { downloadComplianceExport } from '@/services/apiClient';
+import { downloadComplianceExport, fetchWormCheckpoint } from '@/services/apiClient';
 import { useSessionStore } from '@/stores/session';
 
 const AUTO_REFRESH_MS = 60_000;
@@ -42,6 +42,20 @@ async function handleExport(format: 'json' | 'csv'): Promise<void> {
     exportStatus.value = `Paquete de cumplimiento ${filename} exportado.`;
   } catch (err: unknown) {
     exportStatus.value = err instanceof Error ? err.message : 'Error exportando cumplimiento.';
+  }
+}
+
+async function handleCheckpoint(): Promise<void> {
+  if (!session.apiToken) {
+    return;
+  }
+  exportStatus.value = null;
+  try {
+    const cp = await fetchWormCheckpoint(session.apiToken, true);
+    const shortSha = cp.checkpoint_sha256.slice(0, 12);
+    exportStatus.value = `Checkpoint WORM #${cp.seq_num} (${cp.entry_count} eventos, sha256=${shortSha}).`;
+  } catch (err: unknown) {
+    exportStatus.value = err instanceof Error ? err.message : 'Error consultando checkpoint WORM.';
   }
 }
 
@@ -83,6 +97,7 @@ onUnmounted(() => {
         </button>
         <button type="button" class="btn" @click="handleExport('json')">Exportar JSON</button>
         <button type="button" class="btn" @click="handleExport('csv')">Exportar CSV</button>
+        <button type="button" class="btn" @click="handleCheckpoint">Checkpoint WORM</button>
       </div>
     </div>
 

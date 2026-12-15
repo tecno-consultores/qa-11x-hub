@@ -6,7 +6,7 @@
 set -euo pipefail
 
 readonly DEFAULT_NAMESPACE="sinfallas"
-readonly DEFAULT_VERSION="0.3.0"
+readonly DEFAULT_VERSION="1.0.0"
 readonly DEFAULT_PLATFORMS="linux/amd64,linux/arm64"
 
 usage() {
@@ -17,7 +17,7 @@ Builds and optionally publishes multi-arch (linux/amd64,linux/arm64) Docker Hub 
 qa-11x-hub (api and web) strictly from a local operator workstation under QA-GIT-GATE-01.
 
 Options:
-  --version <semver>      Release version tag (default: 0.3.0)
+  --version <semver>      Release version tag (default: 1.0.0)
   --namespace <org>       Docker Hub namespace (default: sinfallas)
   --platforms <list>      Target OCI platforms (default: linux/amd64,linux/arm64)
   --dry-run               Validate Dockerfiles, prod Compose pins, and print buildx commands (no push)

@@ -9,6 +9,7 @@ import {
   fetchDashboardSummary,
   fetchRepositories,
   fetchRepositoryDetail,
+  fetchWormCheckpoint,
   fetchWormVerifyChain,
 } from '@/services/apiClient';
 
@@ -32,6 +33,7 @@ describe('apiClient HTTP contracts', () => {
     await fetchRepositories('fake-token-123456', false);
     await fetchRepositoryDetail('fake-token-123456', 'repo-1', true);
     await fetchWormVerifyChain('fake-token-123456', true);
+    await fetchWormCheckpoint('fake-token-123456', true);
     await fetchAuditLog('fake-token-123456', 10);
     const exp = await downloadComplianceExport('fake-token-123456', 'csv');
 
@@ -48,6 +50,10 @@ describe('apiClient HTTP contracts', () => {
     );
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/audit-log/verify-chain?refresh=true',
+      expect.any(Object)
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/audit-log/checkpoint?refresh=true',
       expect.any(Object)
     );
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/audit-log?limit=10', expect.any(Object));

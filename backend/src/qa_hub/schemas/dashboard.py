@@ -64,3 +64,16 @@ class ChainVerifyOut(StrictSchema):
     latest_hash: str | None
     broken_seq_num: int | None
     reason: str | None
+
+
+class AuditCheckpointOut(StrictSchema):
+    """Verifiable WORM ledger checkpoint digest for offline auditor verification."""
+
+    schema_version: str = "1.0.0"
+    tenant_id: uuid.UUID
+    valid: bool
+    seq_num: int
+    entry_count: int
+    latest_hash: str
+    checkpoint_sha256: str
+    generated_at_utc: str

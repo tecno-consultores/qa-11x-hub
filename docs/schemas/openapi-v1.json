@@ -1,0 +1,2935 @@
+{
+  "components": {
+    "schemas": {
+      "AttestationIngestIn": {
+        "additionalProperties": false,
+        "description": "Wrapper preserving exact raw attestation JSON for canonical SHA-256/HMAC check.",
+        "properties": {
+          "attestation": {
+            "additionalProperties": true,
+            "title": "Attestation",
+            "type": "object"
+          },
+          "repo_slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Repo Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_slug",
+          "attestation"
+        ],
+        "title": "AttestationIngestIn",
+        "type": "object"
+      },
+      "AttestationIngestOut": {
+        "additionalProperties": false,
+        "description": "Persisted attestation response returned to CLI/ingestor.",
+        "properties": {
+          "branch_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Coverage Pct"
+          },
+          "git_head_sha": {
+            "title": "Git Head Sha",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ingested_at_utc": {
+            "format": "date-time",
+            "title": "Ingested At Utc",
+            "type": "string"
+          },
+          "line_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Coverage Pct"
+          },
+          "repo_slug": {
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "risk_level": {
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "signature_status": {
+            "title": "Signature Status",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repository_id",
+          "repo_slug",
+          "signature_status",
+          "verdict",
+          "risk_level",
+          "line_coverage_pct",
+          "branch_coverage_pct",
+          "git_head_sha",
+          "ingested_at_utc"
+        ],
+        "title": "AttestationIngestOut",
+        "type": "object"
+      },
+      "AttestationItemOut": {
+        "additionalProperties": false,
+        "description": "Single historical attestation for repository detail view.",
+        "properties": {
+          "blocking_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Reasons",
+            "type": "array"
+          },
+          "branch_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Coverage Pct"
+          },
+          "breaker_blocked": {
+            "title": "Breaker Blocked",
+            "type": "boolean"
+          },
+          "generated_at_utc": {
+            "format": "date-time",
+            "title": "Generated At Utc",
+            "type": "string"
+          },
+          "git_head_sha": {
+            "title": "Git Head Sha",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "line_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Coverage Pct"
+          },
+          "qa_evidence_stages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Qa Evidence Stages",
+            "type": "array"
+          },
+          "release_gate_decision": {
+            "title": "Release Gate Decision",
+            "type": "string"
+          },
+          "risk_level": {
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "signature_status": {
+            "title": "Signature Status",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "generated_at_utc",
+          "git_head_sha",
+          "verdict",
+          "risk_level",
+          "signature_status",
+          "line_coverage_pct",
+          "branch_coverage_pct",
+          "release_gate_decision",
+          "breaker_blocked",
+          "qa_evidence_stages",
+          "blocking_reasons"
+        ],
+        "title": "AttestationItemOut",
+        "type": "object"
+      },
+      "AuditCheckpointOut": {
+        "additionalProperties": false,
+        "description": "Verifiable WORM ledger checkpoint digest for offline auditor verification.",
+        "properties": {
+          "checkpoint_sha256": {
+            "title": "Checkpoint Sha256",
+            "type": "string"
+          },
+          "entry_count": {
+            "title": "Entry Count",
+            "type": "integer"
+          },
+          "generated_at_utc": {
+            "title": "Generated At Utc",
+            "type": "string"
+          },
+          "latest_hash": {
+            "title": "Latest Hash",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": "1.0.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "seq_num": {
+            "title": "Seq Num",
+            "type": "integer"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "valid",
+          "seq_num",
+          "entry_count",
+          "latest_hash",
+          "checkpoint_sha256",
+          "generated_at_utc"
+        ],
+        "title": "AuditCheckpointOut",
+        "type": "object"
+      },
+      "AuditLogEntryOut": {
+        "additionalProperties": false,
+        "description": "Single immutable WORM audit log entry.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_name": {
+            "title": "Actor Name",
+            "type": "string"
+          },
+          "actor_role": {
+            "title": "Actor Role",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "entry_hash": {
+            "title": "Entry Hash",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "prev_hash": {
+            "title": "Prev Hash",
+            "type": "string"
+          },
+          "resource_name": {
+            "title": "Resource Name",
+            "type": "string"
+          },
+          "seq_num": {
+            "title": "Seq Num",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seq_num",
+          "actor_name",
+          "actor_role",
+          "resource_name",
+          "action",
+          "outcome",
+          "details",
+          "prev_hash",
+          "entry_hash",
+          "created_at"
+        ],
+        "title": "AuditLogEntryOut",
+        "type": "object"
+      },
+      "ChainVerifyOut": {
+        "additionalProperties": false,
+        "description": "Result of full SHA-256 WORM hash-chain verification for a tenant.",
+        "properties": {
+          "broken_seq_num": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broken Seq Num"
+          },
+          "checked_entries": {
+            "title": "Checked Entries",
+            "type": "integer"
+          },
+          "latest_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Hash"
+          },
+          "latest_seq_num": {
+            "title": "Latest Seq Num",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "checked_entries",
+          "latest_seq_num",
+          "latest_hash",
+          "broken_seq_num",
+          "reason"
+        ],
+        "title": "ChainVerifyOut",
+        "type": "object"
+      },
+      "CiGateHistoryItemOut": {
+        "additionalProperties": false,
+        "description": "Recorded CI gate summary for repository detail view.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "skipped_gates": {
+            "title": "Skipped Gates",
+            "type": "integer"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "provider",
+          "tier",
+          "verdict",
+          "exit_code",
+          "skipped_gates"
+        ],
+        "title": "CiGateHistoryItemOut",
+        "type": "object"
+      },
+      "CiGateIngestIn": {
+        "additionalProperties": false,
+        "description": "ci_gate_result.json (schema_version 1.0.0) ingestion request.",
+        "properties": {
+          "ci_gate": {
+            "additionalProperties": true,
+            "title": "Ci Gate",
+            "type": "object"
+          },
+          "repo_slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Repo Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_slug",
+          "ci_gate"
+        ],
+        "title": "CiGateIngestIn",
+        "type": "object"
+      },
+      "CiGateIngestOut": {
+        "additionalProperties": false,
+        "description": "Persisted CI gate run response.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ingested_at_utc": {
+            "format": "date-time",
+            "title": "Ingested At Utc",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "repo_slug": {
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "skipped_gates": {
+            "title": "Skipped Gates",
+            "type": "integer"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repository_id",
+          "repo_slug",
+          "provider",
+          "tier",
+          "verdict",
+          "exit_code",
+          "skipped_gates",
+          "ingested_at_utc"
+        ],
+        "title": "CiGateIngestOut",
+        "type": "object"
+      },
+      "ComplianceManifestHistoryItemOut": {
+        "additionalProperties": false,
+        "description": "Recorded metadata-only compliance bundle manifest summary.",
+        "properties": {
+          "bundle_version": {
+            "title": "Bundle Version",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "files_count": {
+            "title": "Files Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "signature_status": {
+            "title": "Signature Status",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "bundle_version",
+          "verdict",
+          "signature_status",
+          "manifest_sha256",
+          "files_count"
+        ],
+        "title": "ComplianceManifestHistoryItemOut",
+        "type": "object"
+      },
+      "ComplianceManifestIngestIn": {
+        "additionalProperties": false,
+        "description": "Metadata-only bundle-manifest.json (schema_version 1) ingestion request.",
+        "properties": {
+          "manifest": {
+            "additionalProperties": true,
+            "title": "Manifest",
+            "type": "object"
+          },
+          "repo_slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Repo Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_slug",
+          "manifest"
+        ],
+        "title": "ComplianceManifestIngestIn",
+        "type": "object"
+      },
+      "ComplianceManifestIngestOut": {
+        "additionalProperties": false,
+        "description": "Persisted metadata-only compliance bundle manifest response.",
+        "properties": {
+          "bundle_version": {
+            "title": "Bundle Version",
+            "type": "string"
+          },
+          "files_count": {
+            "title": "Files Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ingested_at_utc": {
+            "format": "date-time",
+            "title": "Ingested At Utc",
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "repo_slug": {
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "resolved_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Resolved Counts",
+            "type": "object"
+          },
+          "signature_status": {
+            "title": "Signature Status",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repository_id",
+          "repo_slug",
+          "bundle_version",
+          "verdict",
+          "signature_status",
+          "manifest_sha256",
+          "files_count",
+          "resolved_counts",
+          "ingested_at_utc"
+        ],
+        "title": "ComplianceManifestIngestOut",
+        "type": "object"
+      },
+      "DashboardSummaryOut": {
+        "additionalProperties": false,
+        "description": "Consolidated executive posture KPIs for the authenticated tenant.",
+        "properties": {
+          "active_suppressions_total": {
+            "title": "Active Suppressions Total",
+            "type": "integer"
+          },
+          "fleet_drift_count": {
+            "title": "Fleet Drift Count",
+            "type": "integer"
+          },
+          "latest_qa11x_version": {
+            "title": "Latest Qa11X Version",
+            "type": "string"
+          },
+          "merge_ready_count": {
+            "title": "Merge Ready Count",
+            "type": "integer"
+          },
+          "merge_ready_pct": {
+            "title": "Merge Ready Pct",
+            "type": "number"
+          },
+          "sarif_critical_total": {
+            "title": "Sarif Critical Total",
+            "type": "integer"
+          },
+          "sarif_high_total": {
+            "title": "Sarif High Total",
+            "type": "integer"
+          },
+          "sarif_medium_total": {
+            "title": "Sarif Medium Total",
+            "type": "integer"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "title": "Tenant Slug",
+            "type": "string"
+          },
+          "tier_distribution": {
+            "$ref": "#/components/schemas/TierDistribution"
+          },
+          "total_repositories": {
+            "title": "Total Repositories",
+            "type": "integer"
+          },
+          "verified_hmac_count": {
+            "title": "Verified Hmac Count",
+            "type": "integer"
+          },
+          "version_drift_count": {
+            "title": "Version Drift Count",
+            "type": "integer"
+          },
+          "viewer_role": {
+            "title": "Viewer Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_slug",
+          "tenant_name",
+          "viewer_role",
+          "latest_qa11x_version",
+          "total_repositories",
+          "merge_ready_count",
+          "merge_ready_pct",
+          "tier_distribution",
+          "sarif_critical_total",
+          "sarif_high_total",
+          "sarif_medium_total",
+          "active_suppressions_total",
+          "version_drift_count",
+          "fleet_drift_count",
+          "verified_hmac_count"
+        ],
+        "title": "DashboardSummaryOut",
+        "type": "object"
+      },
+      "FleetLockIngestIn": {
+        "additionalProperties": false,
+        "description": "Fleet lockfile ingestion request from qa-11x-fleet-sync.",
+        "properties": {
+          "baseline_digests": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Digests"
+          },
+          "fleet_lock": {
+            "additionalProperties": true,
+            "title": "Fleet Lock",
+            "type": "object"
+          },
+          "repo_slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Repo Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_slug",
+          "fleet_lock"
+        ],
+        "title": "FleetLockIngestIn",
+        "type": "object"
+      },
+      "FleetLockIngestOut": {
+        "additionalProperties": false,
+        "description": "Recalculated fleet digest and drift status for the repository.",
+        "properties": {
+          "certified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certified At"
+          },
+          "deprecated_format": {
+            "default": false,
+            "title": "Deprecated Format",
+            "type": "boolean"
+          },
+          "drift_count": {
+            "title": "Drift Count",
+            "type": "integer"
+          },
+          "drifted_images": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Drifted Images",
+            "type": "array"
+          },
+          "fleet_lock_sha256": {
+            "title": "Fleet Lock Sha256",
+            "type": "string"
+          },
+          "fleet_version": {
+            "title": "Fleet Version",
+            "type": "string"
+          },
+          "images_count": {
+            "title": "Images Count",
+            "type": "integer"
+          },
+          "repo_slug": {
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "repo_slug",
+          "fleet_lock_sha256",
+          "fleet_version",
+          "images_count",
+          "drift_count",
+          "drifted_images"
+        ],
+        "title": "FleetLockIngestOut",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "description": "Runtime liveness and dependency health payload.",
+        "properties": {
+          "database": {
+            "title": "Database",
+            "type": "string"
+          },
+          "keydb": {
+            "title": "Keydb",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "version",
+          "database",
+          "keydb"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "HmacKeyRotateIn": {
+        "additionalProperties": false,
+        "description": "Payload to set or rotate a repository's Vault-encrypted HMAC key.",
+        "properties": {
+          "hmac_key": {
+            "maxLength": 256,
+            "minLength": 16,
+            "title": "Hmac Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hmac_key"
+        ],
+        "title": "HmacKeyRotateIn",
+        "type": "object"
+      },
+      "HmacKeyRotateOut": {
+        "additionalProperties": false,
+        "description": "Confirmation after Vault encryption & persistence (never returns key).",
+        "properties": {
+          "hmac_configured": {
+            "title": "Hmac Configured",
+            "type": "boolean"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "rotated_at_utc": {
+            "format": "date-time",
+            "title": "Rotated At Utc",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "slug",
+          "hmac_configured",
+          "key_id",
+          "rotated_at_utc"
+        ],
+        "title": "HmacKeyRotateOut",
+        "type": "object"
+      },
+      "MetadataIngestIn": {
+        "additionalProperties": false,
+        "description": "Repository .qa-11x.json v3 posture ingestion request.",
+        "properties": {
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "qa11x_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qa11X Version"
+          },
+          "repo_slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Repo Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_slug",
+          "metadata"
+        ],
+        "title": "MetadataIngestIn",
+        "type": "object"
+      },
+      "MetadataIngestOut": {
+        "additionalProperties": false,
+        "description": "Updated repository posture response after ingesting .qa-11x.json v3.",
+        "properties": {
+          "declared_tier": {
+            "title": "Declared Tier",
+            "type": "string"
+          },
+          "qa11x_version": {
+            "title": "Qa11X Version",
+            "type": "string"
+          },
+          "repo_slug": {
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "stacks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stacks",
+            "type": "array"
+          },
+          "updated_at_utc": {
+            "format": "date-time",
+            "title": "Updated At Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "repo_slug",
+          "declared_tier",
+          "qa11x_version",
+          "stacks",
+          "updated_at_utc"
+        ],
+        "title": "MetadataIngestOut",
+        "type": "object"
+      },
+      "RepositoryCreate": {
+        "additionalProperties": false,
+        "description": "Payload to register a repository under the authenticated tenant.",
+        "properties": {
+          "declared_tier": {
+            "default": "standard",
+            "enum": [
+              "starter",
+              "standard",
+              "enterprise"
+            ],
+            "title": "Declared Tier",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "hmac_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hmac Key"
+          },
+          "qa11x_version": {
+            "default": "3.20.1",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Qa11X Version",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "display_name"
+        ],
+        "title": "RepositoryCreate",
+        "type": "object"
+      },
+      "RepositoryDetailOut": {
+        "additionalProperties": false,
+        "description": "Detailed repository posture, attestations, SARIF trends, CI gates, and compliance manifests.",
+        "properties": {
+          "attestations": {
+            "items": {
+              "$ref": "#/components/schemas/AttestationItemOut"
+            },
+            "title": "Attestations",
+            "type": "array"
+          },
+          "ci_gate_runs": {
+            "items": {
+              "$ref": "#/components/schemas/CiGateHistoryItemOut"
+            },
+            "title": "Ci Gate Runs",
+            "type": "array"
+          },
+          "compliance_manifests": {
+            "items": {
+              "$ref": "#/components/schemas/ComplianceManifestHistoryItemOut"
+            },
+            "title": "Compliance Manifests",
+            "type": "array"
+          },
+          "repository": {
+            "$ref": "#/components/schemas/RepositorySummaryOut"
+          },
+          "sarif_reports": {
+            "items": {
+              "$ref": "#/components/schemas/SarifHistoryItemOut"
+            },
+            "title": "Sarif Reports",
+            "type": "array"
+          },
+          "suppression_aging": {
+            "items": {
+              "$ref": "#/components/schemas/SuppressionAgingItemOut"
+            },
+            "title": "Suppression Aging",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repository",
+          "attestations",
+          "sarif_reports"
+        ],
+        "title": "RepositoryDetailOut",
+        "type": "object"
+      },
+      "RepositorySummaryOut": {
+        "additionalProperties": false,
+        "description": "Consolidated repository row backed by v_tenant_repository_posture.",
+        "properties": {
+          "declared_tier": {
+            "title": "Declared Tier",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "fleet_drift_count": {
+            "title": "Fleet Drift Count",
+            "type": "integer"
+          },
+          "fleet_lock_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Lock Sha256"
+          },
+          "fleet_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Version"
+          },
+          "hmac_configured": {
+            "title": "Hmac Configured",
+            "type": "boolean"
+          },
+          "latest_attestation_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Attestation At"
+          },
+          "latest_branch_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Branch Coverage Pct"
+          },
+          "latest_ci_gate_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Ci Gate At"
+          },
+          "latest_ci_gate_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Ci Gate Provider"
+          },
+          "latest_ci_gate_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Ci Gate Verdict"
+          },
+          "latest_compliance_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Compliance At"
+          },
+          "latest_compliance_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Compliance Sha256"
+          },
+          "latest_compliance_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Compliance Verdict"
+          },
+          "latest_git_head_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Git Head Sha"
+          },
+          "latest_line_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Line Coverage Pct"
+          },
+          "latest_risk_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Risk Level"
+          },
+          "latest_sarif_critical": {
+            "title": "Latest Sarif Critical",
+            "type": "integer"
+          },
+          "latest_sarif_high": {
+            "title": "Latest Sarif High",
+            "type": "integer"
+          },
+          "latest_sarif_low": {
+            "title": "Latest Sarif Low",
+            "type": "integer"
+          },
+          "latest_sarif_medium": {
+            "title": "Latest Sarif Medium",
+            "type": "integer"
+          },
+          "latest_signature_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Signature Status"
+          },
+          "latest_suppression_count": {
+            "title": "Latest Suppression Count",
+            "type": "integer"
+          },
+          "latest_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Verdict"
+          },
+          "qa11x_version": {
+            "title": "Qa11X Version",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "stacks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stacks",
+            "type": "array"
+          },
+          "version_drift": {
+            "title": "Version Drift",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repository_id",
+          "slug",
+          "display_name",
+          "declared_tier",
+          "qa11x_version",
+          "version_drift",
+          "hmac_configured",
+          "fleet_lock_sha256",
+          "fleet_version",
+          "fleet_drift_count",
+          "latest_verdict",
+          "latest_risk_level",
+          "latest_signature_status",
+          "latest_line_coverage_pct",
+          "latest_branch_coverage_pct",
+          "latest_attestation_at",
+          "latest_git_head_sha",
+          "latest_sarif_critical",
+          "latest_sarif_high",
+          "latest_sarif_medium",
+          "latest_sarif_low",
+          "latest_suppression_count"
+        ],
+        "title": "RepositorySummaryOut",
+        "type": "object"
+      },
+      "SarifHistoryItemOut": {
+        "additionalProperties": false,
+        "description": "Single historical SARIF summary for repository detail view.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "critical_count": {
+            "title": "Critical Count",
+            "type": "integer"
+          },
+          "high_count": {
+            "title": "High Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "low_count": {
+            "title": "Low Count",
+            "type": "integer"
+          },
+          "medium_count": {
+            "title": "Medium Count",
+            "type": "integer"
+          },
+          "rules_summary": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rules Summary",
+            "type": "array"
+          },
+          "suppression_count": {
+            "title": "Suppression Count",
+            "type": "integer"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "tool_name",
+          "critical_count",
+          "high_count",
+          "medium_count",
+          "low_count",
+          "suppression_count",
+          "rules_summary"
+        ],
+        "title": "SarifHistoryItemOut",
+        "type": "object"
+      },
+      "SarifIngestIn": {
+        "additionalProperties": false,
+        "description": "SARIF v2.1.0 ingestion request.",
+        "properties": {
+          "repo_slug": {
+            "maxLength": 180,
+            "minLength": 3,
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "sarif": {
+            "additionalProperties": true,
+            "title": "Sarif",
+            "type": "object"
+          }
+        },
+        "required": [
+          "repo_slug",
+          "sarif"
+        ],
+        "title": "SarifIngestIn",
+        "type": "object"
+      },
+      "SarifIngestOut": {
+        "additionalProperties": false,
+        "description": "Persisted SARIF summary response with cross-scan deduplication counts.",
+        "properties": {
+          "active_suppression_max_age_days": {
+            "default": 0,
+            "title": "Active Suppression Max Age Days",
+            "type": "integer"
+          },
+          "critical_count": {
+            "title": "Critical Count",
+            "type": "integer"
+          },
+          "deduplicated_count": {
+            "default": 0,
+            "title": "Deduplicated Count",
+            "type": "integer"
+          },
+          "high_count": {
+            "title": "High Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ingested_at_utc": {
+            "format": "date-time",
+            "title": "Ingested At Utc",
+            "type": "string"
+          },
+          "low_count": {
+            "title": "Low Count",
+            "type": "integer"
+          },
+          "medium_count": {
+            "title": "Medium Count",
+            "type": "integer"
+          },
+          "new_findings_count": {
+            "default": 0,
+            "title": "New Findings Count",
+            "type": "integer"
+          },
+          "repo_slug": {
+            "title": "Repo Slug",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "suppression_count": {
+            "title": "Suppression Count",
+            "type": "integer"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repository_id",
+          "repo_slug",
+          "tool_name",
+          "critical_count",
+          "high_count",
+          "medium_count",
+          "low_count",
+          "suppression_count",
+          "ingested_at_utc"
+        ],
+        "title": "SarifIngestOut",
+        "type": "object"
+      },
+      "SuppressionAgingItemOut": {
+        "additionalProperties": false,
+        "description": "Zero-source active qa-11x-ignore suppression age record.",
+        "properties": {
+          "age_days": {
+            "title": "Age Days",
+            "type": "integer"
+          },
+          "artifact_uri": {
+            "title": "Artifact Uri",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "justification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Justification"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "rule_id",
+          "artifact_uri",
+          "first_seen_at",
+          "last_seen_at",
+          "age_days",
+          "justification"
+        ],
+        "title": "SuppressionAgingItemOut",
+        "type": "object"
+      },
+      "TierDistribution": {
+        "additionalProperties": false,
+        "description": "Repository count breakdown across QA-11X tiers.",
+        "properties": {
+          "enterprise": {
+            "title": "Enterprise",
+            "type": "integer"
+          },
+          "standard": {
+            "title": "Standard",
+            "type": "integer"
+          },
+          "starter": {
+            "title": "Starter",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starter",
+          "standard",
+          "enterprise"
+        ],
+        "title": "TierDistribution",
+        "type": "object"
+      },
+      "TokenRevokeIn": {
+        "additionalProperties": false,
+        "description": "Optional revocation justification payload.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "TokenRevokeIn",
+        "type": "object"
+      },
+      "TokenRevokeOut": {
+        "additionalProperties": false,
+        "description": "Confirmation after owner-scoped API token revocation (never returns token secret).",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "revoked": {
+            "title": "Revoked",
+            "type": "boolean"
+          },
+          "revoked_at_utc": {
+            "format": "date-time",
+            "title": "Revoked At Utc",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "token_id": {
+            "format": "uuid",
+            "title": "Token Id",
+            "type": "string"
+          },
+          "token_prefix": {
+            "title": "Token Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_id",
+          "token_prefix",
+          "role",
+          "label",
+          "revoked",
+          "revoked_at_utc"
+        ],
+        "title": "TokenRevokeOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "QA-11X Hub API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/audit-log": {
+      "get": {
+        "description": "List immutable WORM audit log entries for the authenticated tenant.",
+        "operationId": "get_audit_log_api_v1_audit_log_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditLogEntryOut"
+                  },
+                  "title": "Response Get Audit Log Api V1 Audit Log Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Audit Log",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit-log/checkpoint": {
+      "get": {
+        "description": "Export canonical SHA-256 WORM checkpoint for offline auditor verification.",
+        "operationId": "get_audit_checkpoint_api_v1_audit_log_checkpoint_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckpointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Audit Checkpoint",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit-log/verify-chain": {
+      "get": {
+        "description": "Recompute and verify SHA-256 hash-chain integrity across all tenant WORM entries.",
+        "operationId": "get_verify_audit_chain_api_v1_audit_log_verify_chain_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainVerifyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Verify Audit Chain",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "description": "Return consolidated tenant KPIs for the executive governance dashboard.",
+        "operationId": "get_dashboard_summary_api_v1_dashboard_summary_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dashboard Summary",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/exports/compliance": {
+      "get": {
+        "description": "Export compliance audit bundle as JSON or formula-safe CSV.",
+        "operationId": "get_compliance_export_api_v1_exports_compliance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Compliance Export",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/ingest/attestation": {
+      "post": {
+        "description": "Ingest and cryptographically verify pr_verdict_attestation.json.",
+        "operationId": "post_ingest_attestation_api_v1_ingest_attestation_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttestationIngestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttestationIngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ingest Attestation",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/ci-gate": {
+      "post": {
+        "description": "Record ci_gate_result.json (schema_version 1.0.0) from qa-11x-ci-adapters.",
+        "operationId": "post_ingest_ci_gate_api_v1_ingest_ci_gate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CiGateIngestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiGateIngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ingest Ci Gate",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/compliance-manifest": {
+      "post": {
+        "description": "Ingest metadata-only bundle-manifest.json (schema_version 1, zero source code).",
+        "operationId": "post_ingest_compliance_manifest_api_v1_ingest_compliance_manifest_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplianceManifestIngestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceManifestIngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ingest Compliance Manifest",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/fleet-lock": {
+      "post": {
+        "description": "Register fleet.lock.json and recalculate repository container drift.",
+        "operationId": "post_ingest_fleet_lock_api_v1_ingest_fleet_lock_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FleetLockIngestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetLockIngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ingest Fleet Lock",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/metadata": {
+      "post": {
+        "description": "Update repository .qa-11x.json v3 posture (declared_tier, qa11x_version, stacks).",
+        "operationId": "post_ingest_metadata_api_v1_ingest_metadata_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetadataIngestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataIngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ingest Metadata",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/sarif": {
+      "post": {
+        "description": "Ingest and aggregate a SARIF v2.1.0 report without storing source code.",
+        "operationId": "post_ingest_sarif_api_v1_ingest_sarif_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SarifIngestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SarifIngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Ingest Sarif",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/repositories": {
+      "get": {
+        "description": "List tenant repositories with consolidated posture metrics.",
+        "operationId": "get_repositories_api_v1_repositories_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tier"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verdict",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "in": "query",
+            "name": "risk_level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Risk Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepositorySummaryOut"
+                  },
+                  "title": "Response Get Repositories Api V1 Repositories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repositories",
+        "tags": [
+          "repositories"
+        ]
+      },
+      "post": {
+        "description": "Create a tenant-scoped repository (owner role + Idempotency-Key).",
+        "operationId": "post_repository_api_v1_repositories_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositorySummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Repository",
+        "tags": [
+          "repositories"
+        ]
+      }
+    },
+    "/api/v1/repositories/{repo_id}": {
+      "get": {
+        "description": "Fetch repository detail with attestation and SARIF history.",
+        "operationId": "get_repository_by_id_api_v1_repositories__repo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repository By Id",
+        "tags": [
+          "repositories"
+        ]
+      }
+    },
+    "/api/v1/repositories/{repo_id}/hmac-key": {
+      "post": {
+        "description": "Set or rotate a repository's Vault-encrypted HMAC signing key.",
+        "operationId": "post_rotate_hmac_key_api_v1_repositories__repo_id__hmac_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HmacKeyRotateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HmacKeyRotateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Rotate Hmac Key",
+        "tags": [
+          "repositories"
+        ]
+      }
+    },
+    "/api/v1/tokens/{token_id}/revoke": {
+      "post": {
+        "description": "Revoke an API token within the authenticated tenant (owner role + Idempotency-Key).",
+        "operationId": "post_revoke_token_api_v1_tokens__token_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Token Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TokenRevokeIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRevokeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Revoke Token",
+        "tags": [
+          "tokens"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Verify PostgreSQL 17 and KeyDB liveness without requiring authentication.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "x-qa-11x-contract-freeze": {
+    "deprecation_policy": "1-minor-additive-only",
+    "version": "1.0.0"
+  }
+}

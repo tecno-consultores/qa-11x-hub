@@ -72,7 +72,7 @@ services:
       retries: 10
 
   api:
-    image: "sinfallas/qa-11x-hub-api:${HUB_IMAGE_VERSION:-0.3.0}@sha256:${HUB_API_SHA256:?Set 64-hex HUB_API_SHA256 from local make publish-docker}"
+    image: "sinfallas/qa-11x-hub-api:${HUB_IMAGE_VERSION:-1.0.0}@sha256:${HUB_API_SHA256:?Set 64-hex HUB_API_SHA256 from local make publish-docker}"
     hostname: api
     pull_policy: if_not_present
     mem_limit: 1g
@@ -95,7 +95,7 @@ services:
       HUB_VAULT_KEY: "${HUB_VAULT_KEY:?Set base64 32-byte HUB_VAULT_KEY}"
       HUB_VAULT_KEY_ID: "${HUB_VAULT_KEY_ID:-v1}"
       HUB_VAULT_PREVIOUS_KEYS: "${HUB_VAULT_PREVIOUS_KEYS:-{}}"
-      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.20.1}"
+      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.21.0}"
       HUB_RATE_LIMIT_AUTH_FAIL_MAX: "${HUB_RATE_LIMIT_AUTH_FAIL_MAX:-20}"
       HUB_RATE_LIMIT_INGEST_MAX: "${HUB_RATE_LIMIT_INGEST_MAX:-120}"
     depends_on:
@@ -106,8 +106,8 @@ services:
     ports:
       - "127.0.0.1:${HUB_API_PORT:-8000}:8000"
     command: >
-      sh -c 'DATABASE_URL="$$MIGRATION_DATABASE_URL" alembic upgrade head &&
-      exec uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000'
+      sh -c 'DATABASE_URL="$$MIGRATION_DATABASE_URL" python3 -m alembic upgrade head &&
+      exec python3 -m uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000'
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s
@@ -115,7 +115,7 @@ services:
       retries: 10
 
   frontend:
-    image: "sinfallas/qa-11x-hub-web:${HUB_IMAGE_VERSION:-0.3.0}@sha256:${HUB_WEB_SHA256:?Set 64-hex HUB_WEB_SHA256 from local make publish-docker}"
+    image: "sinfallas/qa-11x-hub-web:${HUB_IMAGE_VERSION:-1.0.0}@sha256:${HUB_WEB_SHA256:?Set 64-hex HUB_WEB_SHA256 from local make publish-docker}"
     hostname: frontend
     pull_policy: if_not_present
     mem_limit: 512m

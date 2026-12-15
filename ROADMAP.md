@@ -13,30 +13,13 @@
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) (and its mirror `CHANGELOG.es.md`) and graduate it out of `ROADMAP.md` / `ROADMAP.es.md`.
-> 3. **Delivered History (`v0.1.0`, `v0.2.0`, `v0.3.0`):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), [`SECURITY.md`](SECURITY.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` Milestone 3 Contract Freeze & WORM Checkpoint):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), [`SECURITY.md`](SECURITY.md), and `git log`.
 
 ---
 
 ## 📊 Active & Planned Milestones
 
-| Milestone | Scope & Target Release | Priority, Wave & Dependencies | Status | Progress |
-| :--- | :--- | :--- | :---: | :---: |
-| **Milestone 3** | `v1.0.0` — Contract Freeze v1, Verifiable WORM Checkpoints & Ecosystem E2E | P2 · Wave 3 · Deps: `v0.2.0`–`v0.3.0` (graduated), `qa-11x-lab` `E2E-01`/`E2E-02` | ⏳ Pending | 0% |
-
----
-
-## ⏳ Milestone 3: `v1.0.0` — Contract Freeze v1, Verifiable WORM Checkpoints & Ecosystem E2E
-
-### Deliverables
-
-- [ ] Freeze OpenAPI v1 and versioned JSON Schemas for all `/api/v1/*` routes and ingestion envelopes with a formal 1-minor deprecation policy.
-- [ ] Add verifiable WORM ledger checkpoint export (`GET /api/v1/audit-log/checkpoint`) exposing tenant `seq_num`, `latest_hash`, and canonical digest for offline auditor verification.
-- [ ] Certify end-to-end cross-repo integration in `qa-11x-lab` `E2E-01` (`golden-chain-offline`, including opt-in `--with-live-hub`) and `E2E-02` (`adversarial-chain-fail-closed`) with Zero-Footprint confirmation.
-
-### Exit Criteria
-
-- `qa-11x-lab` `E2E-01` and `E2E-02` pass with `QA_MAX_CONCURRENT_CONTAINERS=1` and `0` mutations across sibling repositories.
-- Release `v1.0.0` certified locally under `QA-GIT-GATE-01` (local `git commit` only; zero auto-`git push` or deploy CI).
+> _No active or planned milestones are currently queued (`v1.0.0` Milestone 3 graduated; see [`CHANGELOG.md`](CHANGELOG.md) and [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) for ecosystem status)._
 
 ---
 

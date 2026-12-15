@@ -242,6 +242,72 @@ describe('DashboardView and RepoDetailView', () => {
     await csvBtn?.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('Export denied');
+  });
+
+  it('fetches WORM checkpoint and handles checkpoint errors cleanly', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useSessionStore();
+    store.apiToken = 'fake-view-token-123456';
+    store.summary = SUMMARY;
+    store.repositories = [DETAIL.repository];
+    store.wormStatus = CHAIN;
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', name: 'dashboard', component: DashboardView }],
+    });
+    await router.push('/');
+    await router.isReady();
+    const wrapper = mount(DashboardView, { global: { plugins: [pinia, router] } });
+
+    vi.spyOn(apiClient, 'fetchWormCheckpoint').mockResolvedValueOnce({
+      schema_version: '1.0.0',
+      tenant_id: '00000000-0000-0000-0000-000000000001',
+      valid: true,
+      seq_num: 12,
+      entry_count: 12,
+      latest_hash: 'a'.repeat(64),
+      checkpoint_sha256: 'deadbeef1234' + '0'.repeat(52),
+      generated_at_utc: '2026-12-15T12:00:00.000000Z',
+    });
+    const cpBtn = wrapper.findAll('button').find((b) => b.text().includes('Checkpoint WORM'));
+    await cpBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Checkpoint WORM #12 (12 eventos, sha256=deadbeef1234)');
+
+    vi.spyOn(apiClient, 'fetchWormCheckpoint').mockRejectedValueOnce(new Error('Checkpoint error'));
+    await cpBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Checkpoint error');
+
+    vi.spyOn(apiClient, 'fetchWormCheckpoint').mockRejectedValueOnce('non-error-cp');
+    await cpBtn?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Error consultando checkpoint WORM.');
+
+    store.apiToken = null;
+    await cpBtn?.trigger('click');
+    await flushPromises();
+    wrapper.unmount();
+  });
+
+  it('handles non-error export fallback and unauthenticated guard', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useSessionStore();
+    store.apiToken = 'fake-view-token-123456';
+    store.summary = SUMMARY;
+    store.repositories = [DETAIL.repository];
+    store.wormStatus = CHAIN;
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', name: 'dashboard', component: DashboardView }],
+    });
+    await router.push('/');
+    await router.isReady();
+    const wrapper = mount(DashboardView, { global: { plugins: [pinia, router] } });
+    const jsonBtn = wrapper.findAll('button').find((b) => b.text().includes('Exportar JSON'));
+    const csvBtn = wrapper.findAll('button').find((b) => b.text().includes('Exportar CSV'));
 
     store.errorMessage = 'Degraded state';
     store.lastRefreshedUtc = '2026-12-13T12:00:00Z';

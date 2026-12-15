@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
 
 import type {
+  AuditCheckpoint,
   AuditLogEntry,
   ChainVerifyStatus,
   DashboardSummary,
@@ -87,6 +88,10 @@ export function fetchWormVerifyChain(
   forceRefresh = false
 ): Promise<ChainVerifyStatus> {
   return apiClient.get<ChainVerifyStatus>('/api/v1/audit-log/verify-chain', token, forceRefresh);
+}
+
+export function fetchWormCheckpoint(token: string, forceRefresh = false): Promise<AuditCheckpoint> {
+  return apiClient.get<AuditCheckpoint>('/api/v1/audit-log/checkpoint', token, forceRefresh);
 }
 
 export function fetchAuditLog(token: string, limit = 25): Promise<AuditLogEntry[]> {

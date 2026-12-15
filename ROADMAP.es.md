@@ -13,30 +13,13 @@
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) (y su par canónico `CHANGELOG.md`), y gradúalo fuera de `ROADMAP.md` / `ROADMAP.es.md`.
-> 3. **Historial Entregado (`v0.1.0`, `v0.2.0`, `v0.3.0`):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md), [`SECURITY.es.md`](SECURITY.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v0.2.0`, `v0.3.0`, Hito 3 `v1.0.0` Freeze de Contratos y Checkpoint WORM):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md), [`SECURITY.es.md`](SECURITY.es.md) y `git log`.
 
 ---
 
 ## 📊 Hitos Activos y Planificados
 
-| Hito | Alcance y Versión Objetivo | Prioridad, Ola y Dependencias | Estado | Progreso |
-| :--- | :--- | :--- | :---: | :---: |
-| **Hito 3** | `v1.0.0` — Freeze de Contratos v1, Checkpoints WORM Verificables y E2E del Ecosistema | P2 · Ola 3 · Deps: `v0.2.0`–`v0.3.0` (graduados), `qa-11x-lab` `E2E-01`/`E2E-02` | ⏳ Pendiente | 0% |
-
----
-
-## ⏳ Hito 3: `v1.0.0` — Freeze de Contratos v1, Checkpoints WORM Verificables y E2E del Ecosistema
-
-### Entregables
-
-- [ ] Congelar OpenAPI v1 y JSON Schemas versionados para todas las rutas `/api/v1/*` y sobres de ingesta con política formal de deprecación de al menos 1 versión minor.
-- [ ] Añadir exportación verificable de checkpoints del ledger WORM (`GET /api/v1/audit-log/checkpoint`) exponiendo `seq_num`, `latest_hash` y digest canónico por tenant para verificación offline de auditores.
-- [ ] Certificar la integración end-to-end cross-repo en `qa-11x-lab` `E2E-01` (`golden-chain-offline`, incluyendo `--with-live-hub` opt-in) y `E2E-02` (`adversarial-chain-fail-closed`) con confirmación Zero-Footprint.
-
-### Criterios de Salida
-
-- `qa-11x-lab` `E2E-01` y `E2E-02` pasan con `QA_MAX_CONCURRENT_CONTAINERS=1` y `0` mutaciones en los repositorios hermanos.
-- Versión `v1.0.0` certificada localmente bajo `QA-GIT-GATE-01` (solo `git commit` local; cero auto-`git push` ni CI de despliegue).
+> _No hay hitos activos ni planificados en cola actualmente (Hito 3 `v1.0.0` graduado; consulta [`CHANGELOG.es.md`](CHANGELOG.es.md) y [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) para el estado del ecosistema)._
 
 ---
 

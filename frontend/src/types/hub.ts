@@ -155,3 +155,14 @@ export interface ChainVerifyStatus {
   broken_seq_num: number | null;
   reason: string | null;
 }
+
+export interface AuditCheckpoint {
+  schema_version: string;
+  tenant_id: string;
+  valid: boolean;
+  seq_num: number;
+  entry_count: number;
+  latest_hash: string;
+  checkpoint_sha256: string;
+  generated_at_utc: string;
+}

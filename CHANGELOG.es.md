@@ -7,6 +7,12 @@ Todos los cambios relevantes de `qa-11x-hub` se documentan en este archivo sigui
 
 ## [Unreleased]
 
+### Agregado
+- **Hito 3 Graduado (`v1.0.0`) — Freeze de Contratos v1, Checkpoints WORM Verificables y Certificación del Ecosistema (`SPEC-ECOSYSTEM-WAVE3-STEP12-V100-FREEZE` `REQ-002`):**
+  - Añadido endpoint `GET /api/v1/audit-log/checkpoint` aislado por tenant vía PG17 `FORCE RLS` (`AuditCheckpointOut`, `schema_version: "1.0.0"`, `seq_num`, `entry_count`, `latest_hash`, `checkpoint_sha256` canónico y `generated_at_utc`) para verificación offline de auditores, integrado en Vue 3 (`DashboardView.vue` y `apiClient.ts` `fetchWormCheckpoint`, `0` endpoints API huérfanos).
+  - Congelado el contrato canónico OpenAPI v1 (`docs/schemas/openapi-v1.json`, `16` rutas, `32` esquemas, política de deprecación `1-minor-additive-only`) protegido por `backend/tests/test_v100_contracts.unit.py` y el laboratorio embebido `tests/lab/verify_lab.py`.
+  - Actualizados backend, frontend, modelo FINOS CALM `architecture/qa-11x-hub.calm.json`, `scripts/publicar-docker-hub.sh` y valores por defecto de `docker-compose.prod.yml` a `1.0.0` (`HUB_LATEST_QA11X_VERSION=3.21.0`), migrados `backend/Dockerfile` y `frontend/Dockerfile` a builds multi-arch `FROM --platform=$BUILDPLATFORM` verificados por hash sin QEMU, y publicadas en Docker Hub las imágenes multi-arch (`linux/amd64`, `linux/arm64`) `sinfallas/qa-11x-hub-api:1.0.0@sha256:771235798ae6dbb94f2740a26151ed2b8bf9d8de9eb476088453b26a68934492` y `sinfallas/qa-11x-hub-web:1.0.0@sha256:6c09185cd44f1fef37a17e0a6bb0e035770649c934d69ab62f410d655340a969`.
+
 ## [0.3.0] - 2026-12-14
 
 ### Agregado

@@ -15,7 +15,11 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from qa_hub.db.models import AuditLogWorm
-from qa_hub.schemas.dashboard import AuditLogEntryOut, ChainVerifyOut
+from qa_hub.schemas.dashboard import (
+    AuditCheckpointOut,
+    AuditLogEntryOut,
+    ChainVerifyOut,
+)
 from qa_hub.security.rbac import READ_ROLES, AuthContext, assert_service_role
 from qa_hub.security.sanitize import is_raw_uuid, sanitize_text
 
@@ -225,4 +229,36 @@ async def verify_audit_chain(
         latest_hash=latest_hash,
         broken_seq_num=None,
         reason=None,
+    )
+
+
+def compute_checkpoint_digest(checkpoint_fields: dict[str, Any]) -> str:
+    """Compute canonical SHA-256 digest over deterministic WORM checkpoint fields."""
+    return compute_worm_entry_hash(checkpoint_fields)
+
+
+async def export_audit_checkpoint(
+    session: AsyncSession,
+    auth: AuthContext,
+) -> AuditCheckpointOut:
+    """Export a verifiable tenant-scoped WORM ledger checkpoint for offline audit."""
+    chain = await verify_audit_chain(session, auth)
+    latest_hash = chain.latest_hash or GENESIS_HASH
+    checkpoint_payload: dict[str, Any] = {
+        "schema_version": "1.0.0",
+        "tenant_id": str(auth.tenant_id),
+        "valid": chain.valid,
+        "seq_num": chain.latest_seq_num,
+        "entry_count": chain.checked_entries,
+        "latest_hash": latest_hash,
+    }
+    return AuditCheckpointOut(
+        schema_version="1.0.0",
+        tenant_id=auth.tenant_id,
+        valid=chain.valid,
+        seq_num=chain.latest_seq_num,
+        entry_count=chain.checked_entries,
+        latest_hash=latest_hash,
+        checkpoint_sha256=compute_checkpoint_digest(checkpoint_payload),
+        generated_at_utc=_format_utc(datetime.now(UTC)),
     )

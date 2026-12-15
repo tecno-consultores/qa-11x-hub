@@ -277,7 +277,11 @@ def _verify_governance_files() -> None:
     assert cfg["governanceDocs"]["ROADMAP.md"] == "enabled"
 
     calm = _load_json(REPO_ROOT / "architecture" / "qa-11x-hub.calm.json")
-    assert calm["metadata"][0]["qa-11x"]["version"] == "0.3.0"
+    assert calm["metadata"][0]["qa-11x"]["version"] == "1.0.0"
+
+    openapi = _load_json(REPO_ROOT / "docs" / "schemas" / "openapi-v1.json")
+    assert openapi["x-qa-11x-contract-freeze"]["version"] == "1.0.0"
+    assert "/api/v1/audit-log/checkpoint" in openapi["paths"]
 
     for readme_name in ("README.md", "README.es.md"):
         content = (REPO_ROOT / readme_name).read_text(encoding="utf-8")

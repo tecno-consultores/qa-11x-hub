@@ -8,9 +8,17 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from qa_hub.api.deps import get_auth_context, get_db_session
-from qa_hub.schemas.dashboard import AuditLogEntryOut, ChainVerifyOut
+from qa_hub.schemas.dashboard import (
+    AuditCheckpointOut,
+    AuditLogEntryOut,
+    ChainVerifyOut,
+)
 from qa_hub.security.rbac import AuthContext
-from qa_hub.services.audit_service import list_audit_entries, verify_audit_chain
+from qa_hub.services.audit_service import (
+    export_audit_checkpoint,
+    list_audit_entries,
+    verify_audit_chain,
+)
 
 router = APIRouter(prefix="/api/v1/audit-log", tags=["audit"])
 
@@ -33,3 +41,12 @@ async def get_verify_audit_chain(
 ) -> ChainVerifyOut:
     """Recompute and verify SHA-256 hash-chain integrity across all tenant WORM entries."""
     return await verify_audit_chain(session, auth)
+
+
+@router.get("/checkpoint", response_model=AuditCheckpointOut)
+async def get_audit_checkpoint(
+    session: AsyncSession = Depends(get_db_session),
+    auth: AuthContext = Depends(get_auth_context),
+) -> AuditCheckpointOut:
+    """Export canonical SHA-256 WORM checkpoint for offline auditor verification."""
+    return await export_audit_checkpoint(session, auth)
