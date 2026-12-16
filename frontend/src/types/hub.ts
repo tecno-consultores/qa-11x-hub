@@ -25,6 +25,7 @@ export interface DashboardSummary {
   version_drift_count: number;
   fleet_drift_count: number;
   verified_hmac_count: number;
+  verified_cosign_count?: number;
 }
 
 export interface RepositorySummary {
@@ -57,6 +58,11 @@ export interface RepositorySummary {
   latest_compliance_verdict?: string | null;
   latest_compliance_sha256?: string | null;
   latest_compliance_at?: string | null;
+  cosign_configured?: boolean;
+  latest_cosign_status?: string | null;
+  latest_mutation_msi_pct?: number | null;
+  latest_mutation_mode?: string | null;
+  latest_compliance_cosign_status?: string | null;
 }
 
 export interface AttestationItem {
@@ -66,6 +72,8 @@ export interface AttestationItem {
   verdict: string;
   risk_level: string;
   signature_status: string;
+  cosign_status?: string | null;
+  cosign_bundle_sha256?: string | null;
   line_coverage_pct: number | null;
   branch_coverage_pct: number | null;
   release_gate_decision: string;
@@ -112,6 +120,8 @@ export interface CiGateHistoryItem {
   verdict: string;
   exit_code: number;
   skipped_gates: number;
+  mutation_msi_pct?: number | null;
+  mutation_mode?: string | null;
 }
 
 export interface ComplianceManifestHistoryItem {
@@ -120,6 +130,8 @@ export interface ComplianceManifestHistoryItem {
   bundle_version: string;
   verdict: string;
   signature_status: string;
+  cosign_status?: string | null;
+  cosign_bundle_sha256?: string | null;
   manifest_sha256: string;
   files_count: number;
 }
@@ -165,4 +177,80 @@ export interface AuditCheckpoint {
   latest_hash: string;
   checkpoint_sha256: string;
   generated_at_utc: string;
+}
+
+export type TrendWindow = '30d' | '90d' | '180d';
+
+export interface VerificationCounts {
+  verified_cosign: number;
+  verified_hmac: number;
+  verified_sha256_only: number;
+  unsigned_cosign: number;
+}
+
+export interface TrendsSummary {
+  window: TrendWindow;
+  days: number;
+  repo_id: string | null;
+  generated_at_utc: string;
+  sarif_mttr_mean_hours: number | null;
+  sarif_mttr_median_hours: number | null;
+  sarif_resolved_count: number;
+  sarif_open_count: number;
+  latest_line_coverage_pct: number | null;
+  latest_branch_coverage_pct: number | null;
+  latest_mutation_msi_pct: number | null;
+  latest_mutation_mode: string | null;
+  latest_fleet_drift_count: number;
+  verification_counts: VerificationCounts;
+}
+
+export interface SarifMttrPoint {
+  bucket_date: string;
+  resolved_count: number;
+  mean_hours: number | null;
+  median_hours: number | null;
+}
+
+export interface SarifMttrTrend {
+  window: TrendWindow;
+  days: number;
+  repo_id: string | null;
+  mean_resolution_hours: number | null;
+  median_resolution_hours: number | null;
+  resolved_total: number;
+  open_total: number;
+  points: SarifMttrPoint[];
+}
+
+export interface CoverageMsiPoint {
+  bucket_date: string;
+  line_coverage_pct: number | null;
+  branch_coverage_pct: number | null;
+  mutation_msi_pct: number | null;
+  mutation_mode: string | null;
+  samples_count: number;
+}
+
+export interface CoverageMsiTrend {
+  window: TrendWindow;
+  days: number;
+  repo_id: string | null;
+  points: CoverageMsiPoint[];
+}
+
+export interface FleetDriftPoint {
+  bucket_date: string;
+  fleet_drift_count: number;
+  cosign_verified_count: number;
+  snapshots_count: number;
+}
+
+export interface FleetDriftTrend {
+  window: TrendWindow;
+  days: number;
+  repo_id: string | null;
+  latest_drift_count: number;
+  max_drift_count: number;
+  points: FleetDriftPoint[];
 }

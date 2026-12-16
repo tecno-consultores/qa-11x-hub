@@ -13,7 +13,7 @@ Toda verificación en `qa-11x-hub` sigue **QA-11X Tier `enterprise`** y **Rule Z
 | :--- | :--- | :--- | :--- |
 | **Backend Estático** | `ruff check` (`C901 <= 5`), `ruff format --check`, `mypy --strict`, `radon` Grado A, `bandit` | 0 errores / `CC <= 5` / `MI >= A` | `make qa-lint-backend` |
 | **Backend Unitario** | `pytest` (pruebas herméticas + fixtures trimodales + `REQ-001`..`REQ-009`) | `>= 95.0%` líneas y ramas | `make qa-unit-backend` |
-| **Backend BD y RLS** | Paridad Alembic ↔ ORM + PG17 real `app_runtime_user` (`NOBYPASSRLS`) 10 tablas RLS/WORM/HMAC/Idempotencia | 100% pass (Anti-Mock Blindness) | `make qa-integration` |
+| **Backend BD y RLS** | Paridad Alembic ↔ ORM + `Squawk` PG17 Gate 7 (`0` `HIGH`) + PG17 real `app_runtime_user` (`NOBYPASSRLS`) 11 tablas RLS/WORM/Cosign/Tendencias | 100% pass (Anti-Mock Blindness) | `make qa-integration` |
 | **Frontend Estático** | `vue-tsc --noEmit`, Prettier, ESLint (`--max-warnings 0`, `complexity: 5`, `sonarjs <= 15`, `security`) | 0 advertencias / 0 huérfanos / 0 `v-html` | `make qa-lint-frontend` |
 | **Frontend Unitario** | Vitest (`@vitest/coverage-v8`) | `>= 95.0%` líneas, ramas, funciones y sentencias | `make qa-unit-frontend` |
 | **Frontend E2E + A11y** | Playwright Screenplay + `@axe-core/playwright` (`1280x720`, temas oscuro y claro, `shm_size: 1gb`, `/metrics` 404) | 0 violaciones WCAG 2.1 AA | `make qa-e2e` |

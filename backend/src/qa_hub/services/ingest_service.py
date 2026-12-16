@@ -7,15 +7,22 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from qa_hub.db.models import Attestation, Repository, SarifReport
+from qa_hub.db.models import Attestation, FleetSnapshot, Repository, SarifReport
 from qa_hub.domain.attestation import (
     AttestationVerificationResult,
     SignatureStatus,
     verify_attestation,
+)
+from qa_hub.domain.cosign import (
+    CosignVerificationError,
+    CosignVerificationResult,
+    decode_cosign_bundle_header,
+    verify_cosign_bundle_offline,
 )
 from qa_hub.domain.fleet_lock import evaluate_fleet_lock
 from qa_hub.domain.sarif import parse_sarif_report
@@ -61,6 +68,51 @@ class IngestContext:
     idempotency_key: str
     vault: VaultService
     max_sarif_bytes: int
+    cosign_bundle_header: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _CosignCheckInput:
+    action: str
+    artifact_doc: dict[str, Any]
+    body_bundle: dict[str, Any] | None
+    raw_payload_b64: str | None
+
+
+async def _verify_cosign_sidecar(
+    session: AsyncSession,
+    ctx: IngestContext,
+    repo: Repository,
+    check: _CosignCheckInput,
+) -> CosignVerificationResult:
+    try:
+        bundle_doc = (
+            decode_cosign_bundle_header(ctx.cosign_bundle_header)
+            if ctx.cosign_bundle_header
+            else check.body_bundle
+        )
+        return verify_cosign_bundle_offline(
+            check.artifact_doc,
+            bundle_doc,
+            repo.cosign_public_key_pem,
+            raw_payload_b64=check.raw_payload_b64,
+        )
+    except CosignVerificationError as exc:
+        await write_worm_audit(
+            session,
+            ctx.auth,
+            AuditWriteInput(
+                resource_name=repo.slug,
+                action=check.action,
+                outcome="REJECTED",
+                details={
+                    "cosign_status": exc.status.value,
+                    "reason": exc.reason[:200],
+                },
+            ),
+        )
+        await session.commit()
+        raise
 
 
 async def _load_repo_by_slug(
@@ -103,7 +155,7 @@ def _build_attestation_entity(
     ctx: IngestContext,
     repo: Repository,
     verification: AttestationVerificationResult,
-    ingested_at: datetime,
+    cosign_res: CosignVerificationResult,
 ) -> Attestation:
     env = verification.parsed
     if env is None or verification.generated_at is None:
@@ -116,6 +168,8 @@ def _build_attestation_entity(
         repository_id=repo.id,
         schema_version=env.schema_version,
         signature_status=verification.status.value,
+        cosign_status=cosign_res.status.value,
+        cosign_bundle_sha256=cosign_res.bundle_sha256,
         generated_at_utc=verification.generated_at,
         git_head_sha=env.git_head_sha,
         git_tree_sha=env.git_tree_sha,
@@ -138,7 +192,7 @@ def _build_attestation_entity(
         qa_evidence_stages=list(env.qa_evidence_stages),
         blocking_reasons=list(env.blocking_reasons),
         idempotency_key=ctx.idempotency_key,
-        created_at=ingested_at,
+        created_at=datetime.now(UTC),
     )
 
 
@@ -178,8 +232,19 @@ async def ingest_attestation(
     if verification.status in _REJECTED_STATUSES:
         await _reject_attestation(session, ctx.auth, repo.slug, verification)
 
-    now = datetime.now(UTC)
-    record = _build_attestation_entity(ctx, repo, verification, now)
+    cosign_res = await _verify_cosign_sidecar(
+        session,
+        ctx,
+        repo,
+        _CosignCheckInput(
+            action="attestation.ingest",
+            artifact_doc=payload.attestation,
+            body_bundle=payload.cosign_bundle,
+            raw_payload_b64=payload.cosign_payload_b64,
+        ),
+    )
+    record = _build_attestation_entity(ctx, repo, verification, cosign_res)
+    now = record.created_at
     session.add(record)
     await session.flush()
     await write_worm_audit(
@@ -191,6 +256,7 @@ async def ingest_attestation(
             outcome="ACCEPTED",
             details={
                 "signature_status": record.signature_status,
+                "cosign_status": cosign_res.status.value,
                 "verdict": record.verdict,
                 "git_head_sha": record.git_head_sha,
             },
@@ -201,6 +267,8 @@ async def ingest_attestation(
         repository_id=repo.id,
         repo_slug=repo.slug,
         signature_status=record.signature_status,
+        cosign_status=cosign_res.status.value,
+        cosign_bundle_sha256=cosign_res.bundle_sha256,
         verdict=record.verdict,
         risk_level=record.risk_level,
         line_coverage_pct=(
@@ -289,11 +357,36 @@ async def ingest_fleet_lock(
     assert_service_role(ctx.auth, INGEST_ROLES)
     repo = await _load_repo_by_slug(session, ctx.auth.tenant_id, payload.repo_slug)
     drift = evaluate_fleet_lock(payload.fleet_lock, payload.baseline_digests)
+    cosign_res = await _verify_cosign_sidecar(
+        session,
+        ctx,
+        repo,
+        _CosignCheckInput(
+            action="fleet_lock.ingest",
+            artifact_doc=payload.fleet_lock,
+            body_bundle=payload.cosign_bundle,
+            raw_payload_b64=payload.cosign_payload_b64,
+        ),
+    )
+    now = datetime.now(UTC)
     repo.fleet_lock_sha256 = drift.fleet_lock_sha256
     repo.fleet_version = drift.fleet_version
     repo.fleet_drift_count = drift.drift_count
     repo.fleet_images_snapshot = drift.image_digests
-    repo.updated_at = datetime.now(UTC)
+    repo.updated_at = now
+    session.add(
+        FleetSnapshot(
+            id=uuid.uuid4(),
+            tenant_id=ctx.auth.tenant_id,
+            repository_id=repo.id,
+            fleet_lock_sha256=drift.fleet_lock_sha256,
+            fleet_version=drift.fleet_version,
+            fleet_drift_count=drift.drift_count,
+            cosign_status=cosign_res.status.value,
+            cosign_bundle_sha256=cosign_res.bundle_sha256,
+            created_at=now,
+        )
+    )
     await session.flush()
     await write_worm_audit(
         session,
@@ -307,6 +400,7 @@ async def ingest_fleet_lock(
                 "fleet_lock_sha256": drift.fleet_lock_sha256,
                 "drift_count": drift.drift_count,
                 "deprecated_format": drift.deprecated_format,
+                "cosign_status": cosign_res.status.value,
             },
         ),
     )
@@ -320,4 +414,6 @@ async def ingest_fleet_lock(
         drifted_images=drift.drifted_images,
         deprecated_format=drift.deprecated_format,
         certified_at=drift.certified_at,
+        cosign_status=cosign_res.status.value,
+        cosign_bundle_sha256=cosign_res.bundle_sha256,
     )

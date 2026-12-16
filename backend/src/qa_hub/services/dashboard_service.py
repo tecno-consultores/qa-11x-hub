@@ -50,6 +50,7 @@ class _KpiTotals:
     version_drift: int = 0
     fleet_drift: int = 0
     verified_hmac: int = 0
+    verified_cosign: int = 0
 
 
 def _compute_tier_distribution(repos: list[RepositorySummaryOut]) -> TierDistribution:
@@ -73,6 +74,7 @@ def _accumulate_repo_metrics(acc: _KpiTotals, repo: RepositorySummaryOut) -> Non
     acc.version_drift += int(repo.version_drift)
     acc.fleet_drift += int(repo.fleet_drift_count > 0)
     acc.verified_hmac += int(repo.latest_signature_status == "VERIFIED_HMAC")
+    acc.verified_cosign += int(repo.latest_cosign_status == "VERIFIED_COSIGN")
 
 
 def _aggregate_kpis(repos: list[RepositorySummaryOut]) -> _KpiTotals:
@@ -109,6 +111,7 @@ async def build_dashboard_summary(
         version_drift_count=kpis.version_drift,
         fleet_drift_count=kpis.fleet_drift,
         verified_hmac_count=kpis.verified_hmac,
+        verified_cosign_count=kpis.verified_cosign,
     )
 
 

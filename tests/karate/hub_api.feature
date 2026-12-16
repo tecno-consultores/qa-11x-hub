@@ -157,7 +157,7 @@ Feature: QA-11X Hub Black-Box HTTP Contracts (OSHP, RBAC, Idempotency, Attestati
     Given path '/api/v1/ingest/fleet-lock'
     And header Authorization = 'Bearer ' + ingestorToken
     And header Idempotency-Key = newIdemKey()
-    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', fleet_version: '3.20.0', images: [{ id: 'python-uv-3.15', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653', status: 'OK' }] } }
+    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', fleet_version: '3.20.0', images: [{ id: 'python-uv-3.15', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7', status: 'OK' }] } }
     When method post
     Then status 201
     And match response.drift_count == 0
@@ -236,7 +236,7 @@ Feature: QA-11X Hub Black-Box HTTP Contracts (OSHP, RBAC, Idempotency, Attestati
     Given path '/api/v1/ingest/fleet-lock'
     And header Authorization = 'Bearer ' + ingestorToken
     And header Idempotency-Key = newIdemKey()
-    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', manifest_sha256: 'sha256:1111111111111111111111111111111111111111111111111111111111111111', certified_at: '2026-12-14T10:00:00Z', images: [{ id: 'python-uv-3.15', group: 'qa-11x', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653', platforms: ['linux/amd64', 'linux/arm64'], certified: true }] } }
+    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', manifest_sha256: 'sha256:1111111111111111111111111111111111111111111111111111111111111111', certified_at: '2026-12-14T10:00:00Z', images: [{ id: 'python-uv-3.15', group: 'qa-11x', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7', platforms: ['linux/amd64', 'linux/arm64'], certified: true }] } }
     When method post
     Then status 201
     And match response.drift_count == 0

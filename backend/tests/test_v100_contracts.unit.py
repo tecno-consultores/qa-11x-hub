@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-"""v1.0.0 contract freeze tests: WORM checkpoint export, RBAC, and OpenAPI v1 parity."""
+"""v1.0.0/v1.2.0 contract freeze tests: WORM checkpoint export, RBAC, and OpenAPI v1 parity (REQ-006)."""
 
 from __future__ import annotations
 
@@ -236,14 +236,22 @@ async def test_audit_checkpoint_http_route_and_rbac() -> None:
 def test_openapi_v1_frozen_contract_parity() -> None:
     assert FROZEN_OPENAPI.is_file(), "Missing frozen docs/schemas/openapi-v1.json"
     frozen = json.loads(FROZEN_OPENAPI.read_text(encoding="utf-8"))
-    assert frozen["x-qa-11x-contract-freeze"]["version"] == "1.0.0"
-    assert frozen["x-qa-11x-contract-freeze"]["deprecation_policy"] == "1-minor-additive-only"
+    assert frozen["x-qa-11x-contract-freeze"]["version"] == "1.2.0"
+    assert (
+        frozen["x-qa-11x-contract-freeze"]["deprecation_policy"]
+        == "1-minor-additive-only"
+    )
 
     live = create_app().openapi()
-    assert live["info"]["version"] == "1.0.0"
+    assert live["info"]["version"] == "1.2.0"
     assert set(live["paths"].keys()) == set(frozen["paths"].keys())
     assert "/api/v1/audit-log/checkpoint" in live["paths"]
+    assert "/api/v1/trends/summary" in live["paths"]
+    assert "/api/v1/trends/sarif-mttr" in live["paths"]
+    assert "/api/v1/trends/coverage-msi" in live["paths"]
+    assert "/api/v1/trends/fleet-drift" in live["paths"]
     assert set(live["components"]["schemas"].keys()) == set(
         frozen["components"]["schemas"].keys()
     )
     assert "AuditCheckpointOut" in live["components"]["schemas"]
+    assert "TrendsSummaryOut" in live["components"]["schemas"]

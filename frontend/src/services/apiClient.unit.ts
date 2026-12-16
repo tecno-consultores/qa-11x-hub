@@ -6,9 +6,13 @@ import {
   HubApiError,
   downloadComplianceExport,
   fetchAuditLog,
+  fetchCoverageMsiTrend,
   fetchDashboardSummary,
+  fetchFleetDriftTrend,
   fetchRepositories,
   fetchRepositoryDetail,
+  fetchSarifMttrTrend,
+  fetchTrendsSummary,
   fetchWormCheckpoint,
   fetchWormVerifyChain,
 } from '@/services/apiClient';
@@ -35,6 +39,10 @@ describe('apiClient HTTP contracts', () => {
     await fetchWormVerifyChain('fake-token-123456', true);
     await fetchWormCheckpoint('fake-token-123456', true);
     await fetchAuditLog('fake-token-123456', 10);
+    await fetchTrendsSummary('fake-token-123456', '90d');
+    await fetchSarifMttrTrend('fake-token-123456', '30d', 'repo-1');
+    await fetchCoverageMsiTrend('fake-token-123456', '180d', 'repo-1');
+    await fetchFleetDriftTrend('fake-token-123456', '30d');
     const exp = await downloadComplianceExport('fake-token-123456', 'csv');
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -57,6 +65,19 @@ describe('apiClient HTTP contracts', () => {
       expect.any(Object)
     );
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/audit-log?limit=10', expect.any(Object));
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/trends/summary?window=90d', expect.any(Object));
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/trends/sarif-mttr?window=30d&repo_id=repo-1',
+      expect.any(Object)
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/trends/coverage-msi?window=180d&repo_id=repo-1',
+      expect.any(Object)
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/trends/fleet-drift?window=30d',
+      expect.any(Object)
+    );
     expect(exp.filename).toBe('qa-11x-compliance.csv');
   });
 

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
-// Traceability: REQ-008
+// Traceability: REQ-008, REQ-005
 
 import { describe, expect, it } from 'vitest';
 import {
   formatPct,
   getCiGateBadge,
+  getCosignBadge,
   getDriftBadge,
   getRiskBadge,
   getSignatureBadge,
@@ -31,6 +32,13 @@ describe('semantic badges and tabular formatters (REQ-008)', () => {
     expect(getSignatureBadge('SIGNATURE_MISMATCH').label).toBe('MISMATCH');
     expect(getSignatureBadge(null).label).toBe('PENDING');
     expect(getSignatureBadge('OTHER').label).toBe('PENDING');
+
+    expect(getCosignBadge('VERIFIED_COSIGN').label).toBe('COSIGN VERIFIED');
+    expect(getCosignBadge('INVALID_COSIGN').label).toBe('COSIGN INVALID');
+    expect(getCosignBadge('UNSIGNED').label).toBe('UNSIGNED');
+    expect(getCosignBadge(null).label).toBe('UNSIGNED');
+    expect(getCosignBadge(undefined).label).toBe('UNSIGNED');
+    expect(getCosignBadge('OTHER').label).toBe('UNSIGNED');
 
     expect(getRiskBadge('BAJO').label).toBe('BAJO');
     expect(getRiskBadge('MEDIO').label).toBe('MEDIO');

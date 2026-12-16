@@ -29,6 +29,7 @@ const SUMMARY: DashboardSummary = {
   version_drift_count: 1,
   fleet_drift_count: 1,
   verified_hmac_count: 1,
+  verified_cosign_count: 1,
 };
 
 const REPOS: RepositorySummary[] = [
@@ -46,6 +47,7 @@ const REPOS: RepositorySummary[] = [
     latest_verdict: 'APTO PARA MERGE',
     latest_risk_level: 'BAJO',
     latest_signature_status: 'VERIFIED_HMAC',
+    latest_cosign_status: 'VERIFIED_COSIGN',
     latest_line_coverage_pct: 98.5,
     latest_branch_coverage_pct: 96.2,
     latest_attestation_at: '2026-12-13T12:00:00Z',
@@ -187,6 +189,7 @@ describe('Hub core UI components (zero orphans)', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(1);
     expect(wrapper.text()).toContain('PASS');
     expect(wrapper.text()).toContain('VERIFIED_HMAC');
+    expect(wrapper.text()).toContain('COSIGN VERIFIED');
 
     await wrapper.find('.repo-link-btn').trigger('click');
     expect(wrapper.emitted('selectRepo')?.[0]).toEqual(['repo-1']);

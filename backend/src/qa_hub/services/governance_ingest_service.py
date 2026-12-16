@@ -7,12 +7,20 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from qa_hub.db.models import CiGateRun, ComplianceManifest, Repository, SarifFinding
+from qa_hub.domain.cosign import (
+    CosignVerificationError,
+    CosignVerificationResult,
+    decode_cosign_bundle_header,
+    verify_cosign_bundle_offline,
+)
 from qa_hub.domain.governance import (
+    CiGateResultSchema,
     GovernancePayloadError,
     VerifiedComplianceManifest,
     parse_ci_gate_result,
@@ -47,6 +55,7 @@ class GovernanceIngestContext:
     auth: AuthContext
     idempotency_key: str
     vault: VaultService
+    cosign_bundle_header: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +111,7 @@ def _update_existing_finding(
     existing.status = "SUPPRESSED" if meta.is_suppressed else "OPEN"
     existing.occurrences += 1
     existing.last_seen_at = now
+    existing.resolved_at = None
     _sync_suppression_timestamp(existing, meta.is_suppressed, now)
 
 
@@ -131,11 +141,12 @@ def _build_new_finding(
 
 
 def _resolve_absent_findings(
-    by_fp: dict[str, SarifFinding], seen_fps: set[str]
+    by_fp: dict[str, SarifFinding], seen_fps: set[str], now: datetime
 ) -> None:
     for fp, row in by_fp.items():
         if fp not in seen_fps and row.status != "RESOLVED":
             row.status = "RESOLVED"
+            row.resolved_at = now
 
 
 async def sync_sarif_findings(
@@ -177,7 +188,7 @@ async def sync_sarif_findings(
             session.add(_build_new_finding(auth.tenant_id, repo_id, meta, now))
             new_count += 1
 
-    _resolve_absent_findings(by_fp, seen_fps)
+    _resolve_absent_findings(by_fp, seen_fps, now)
     return SarifSyncStats(
         new_findings=new_count,
         deduplicated=dedup_count,
@@ -243,6 +254,42 @@ def _verify_manifest_with_repo_key(
         return verify_compliance_manifest(payload.manifest, repo_hmac_key=key_buf)
 
 
+async def _verify_manifest_cosign(
+    session: AsyncSession,
+    ctx: GovernanceIngestContext,
+    repo: Repository,
+    payload: ComplianceManifestIngestIn,
+) -> CosignVerificationResult:
+    try:
+        bundle_doc = (
+            decode_cosign_bundle_header(ctx.cosign_bundle_header)
+            if ctx.cosign_bundle_header
+            else payload.cosign_bundle
+        )
+        return verify_cosign_bundle_offline(
+            payload.manifest,
+            bundle_doc,
+            repo.cosign_public_key_pem,
+            raw_payload_b64=payload.cosign_payload_b64,
+        )
+    except CosignVerificationError as exc:
+        await write_worm_audit(
+            session,
+            ctx.auth,
+            AuditWriteInput(
+                resource_name=repo.slug,
+                action="compliance_manifest.ingest",
+                outcome="REJECTED",
+                details={
+                    "cosign_status": exc.status.value,
+                    "reason": exc.reason[:200],
+                },
+            ),
+        )
+        await session.commit()
+        raise
+
+
 async def ingest_compliance_manifest(
     session: AsyncSession,
     ctx: GovernanceIngestContext,
@@ -267,6 +314,7 @@ async def ingest_compliance_manifest(
         await session.commit()
         raise
 
+    cosign_res = await _verify_manifest_cosign(session, ctx, repo, payload)
     now = datetime.now(UTC)
     parsed = verified.parsed
     record = ComplianceManifest(
@@ -279,6 +327,8 @@ async def ingest_compliance_manifest(
         commit_sha=parsed.commit_sha,
         verdict=parsed.verdict,
         signature_status=verified.signature_status.value,
+        cosign_status=cosign_res.status.value,
+        cosign_bundle_sha256=cosign_res.bundle_sha256,
         manifest_sha256=parsed.manifest_sha256,
         hmac_sha256=parsed.hmac_sha256,
         files_count=len(parsed.files),
@@ -299,6 +349,7 @@ async def ingest_compliance_manifest(
                 "bundle_version": record.bundle_version,
                 "verdict": record.verdict,
                 "signature_status": record.signature_status,
+                "cosign_status": cosign_res.status.value,
                 "manifest_sha256": record.manifest_sha256,
                 "files_count": record.files_count,
             },
@@ -311,11 +362,29 @@ async def ingest_compliance_manifest(
         bundle_version=record.bundle_version,
         verdict=record.verdict,
         signature_status=record.signature_status,
+        cosign_status=cosign_res.status.value,
+        cosign_bundle_sha256=cosign_res.bundle_sha256,
         manifest_sha256=record.manifest_sha256,
         files_count=record.files_count,
         resolved_counts=dict(record.resolved_counts),
         ingested_at_utc=now,
     )
+
+
+def _extract_ci_summary_meta(parsed: CiGateResultSchema) -> dict[str, object]:
+    summary_meta: dict[str, object] = {}
+    if parsed.coverage is not None:
+        summary_meta["coverage"] = parsed.coverage
+    if parsed.tests is not None:
+        summary_meta["tests"] = parsed.tests
+    return summary_meta
+
+
+def _to_msi_decimal(value: float | None) -> tuple[Decimal | None, float | None]:
+    if value is None:
+        return None, None
+    dec = Decimal(f"{value:.2f}")
+    return dec, float(dec)
 
 
 async def ingest_ci_gate(
@@ -333,12 +402,7 @@ async def ingest_ci_gate(
         if parsed.estimated_savings_pct is not None
         else None
     )
-    summary_meta: dict[str, object] = {}
-    if parsed.coverage is not None:
-        summary_meta["coverage"] = parsed.coverage
-    if parsed.tests is not None:
-        summary_meta["tests"] = parsed.tests
-
+    msi_decimal, msi_float = _to_msi_decimal(parsed.mutation_msi_pct)
     record = CiGateRun(
         id=uuid.uuid4(),
         tenant_id=ctx.auth.tenant_id,
@@ -356,7 +420,9 @@ async def ingest_ci_gate(
         sarif_path=parsed.sarif_path,
         verdict_sha=parsed.verdict_sha,
         exports=parsed.exports,
-        summary_metadata=summary_meta,
+        summary_metadata=_extract_ci_summary_meta(parsed),
+        mutation_msi_pct=msi_decimal,
+        mutation_mode=parsed.mutation_mode,
         idempotency_key=ctx.idempotency_key,
         created_at=now,
     )
@@ -374,6 +440,8 @@ async def ingest_ci_gate(
                 "verdict": record.verdict,
                 "exit_code": record.exit_code,
                 "skipped_gates": record.skipped_gates,
+                "mutation_msi_pct": msi_float,
+                "mutation_mode": record.mutation_mode,
             },
         ),
     )
@@ -386,5 +454,7 @@ async def ingest_ci_gate(
         verdict=record.verdict,
         exit_code=record.exit_code,
         skipped_gates=record.skipped_gates,
+        mutation_msi_pct=msi_float,
+        mutation_mode=record.mutation_mode,
         ingested_at_utc=now,
     )

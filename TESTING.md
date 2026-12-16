@@ -13,7 +13,7 @@ All verification in `qa-11x-hub` follows **QA-11X Tier `enterprise`** and **Rule
 | :--- | :--- | :--- | :--- |
 | **Backend Static** | `ruff check` (`C901 <= 5`), `ruff format --check`, `mypy --strict`, `radon` Grade A, `bandit` | 0 errors / `CC <= 5` / `MI >= A` | `make qa-lint-backend` |
 | **Backend Unit** | `pytest` (hermetic unit + trimodal fixtures + `REQ-001`..`REQ-009`) | `>= 95.0%` lines & branches | `make qa-unit-backend` |
-| **Backend DB & RLS** | Alembic ↔ ORM parity + live PG17 `app_runtime_user` (`NOBYPASSRLS`) 10-table RLS/WORM/HMAC/Idempotency tests | 100% pass (Anti-Mock Blindness) | `make qa-integration` |
+| **Backend DB & RLS** | Alembic ↔ ORM parity + `Squawk` PG17 Gate 7 (`0` `HIGH`) + live PG17 `app_runtime_user` (`NOBYPASSRLS`) 11-table RLS/WORM/Cosign/Trends tests | 100% pass (Anti-Mock Blindness) | `make qa-integration` |
 | **Frontend Static** | `vue-tsc --noEmit`, Prettier, ESLint (`--max-warnings 0`, `complexity: 5`, `sonarjs <= 15`, `security`) | 0 warnings / 0 orphans / 0 `v-html` | `make qa-lint-frontend` |
 | **Frontend Unit** | Vitest (`@vitest/coverage-v8`) | `>= 95.0%` lines, branches, functions, statements | `make qa-unit-frontend` |
 | **Frontend E2E + A11y** | Playwright Screenplay + `@axe-core/playwright` (`1280x720`, dark & light themes, `shm_size: 1gb`, `/metrics` 404) | 0 WCAG 2.1 AA violations | `make qa-e2e` |

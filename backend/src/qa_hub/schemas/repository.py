@@ -23,6 +23,23 @@ class RepositoryCreate(StrictSchema):
     declared_tier: TierLiteral = "standard"
     qa11x_version: str = Field(default="3.20.1", min_length=1, max_length=32)
     hmac_key: str | None = Field(default=None, min_length=16, max_length=256)
+    cosign_public_key_pem: str | None = Field(default=None, max_length=4096)
+
+
+class CosignKeyUpdateIn(StrictSchema):
+    """Payload to register or rotate a repository's Cosign PEM public key (SEC-06)."""
+
+    cosign_public_key_pem: str = Field(min_length=32, max_length=4096)
+
+
+class CosignKeyUpdateOut(StrictSchema):
+    """Confirmation after Cosign public key registration (public fingerprint only)."""
+
+    repository_id: uuid.UUID
+    slug: str
+    cosign_configured: bool
+    public_key_sha256: str
+    updated_at_utc: datetime
 
 
 class HmacKeyRotateIn(StrictSchema):
@@ -73,6 +90,11 @@ class RepositorySummaryOut(StrictSchema):
     latest_compliance_verdict: str | None = None
     latest_compliance_sha256: str | None = None
     latest_compliance_at: datetime | None = None
+    cosign_configured: bool = False
+    latest_cosign_status: str | None = None
+    latest_mutation_msi_pct: float | None = None
+    latest_mutation_mode: str | None = None
+    latest_compliance_cosign_status: str | None = None
 
 
 class AttestationItemOut(StrictSchema):
@@ -84,6 +106,8 @@ class AttestationItemOut(StrictSchema):
     verdict: str
     risk_level: str
     signature_status: str
+    cosign_status: str | None = None
+    cosign_bundle_sha256: str | None = None
     line_coverage_pct: float | None
     branch_coverage_pct: float | None
     release_gate_decision: str
@@ -128,6 +152,8 @@ class CiGateHistoryItemOut(StrictSchema):
     verdict: str
     exit_code: int
     skipped_gates: int
+    mutation_msi_pct: float | None = None
+    mutation_mode: str | None = None
 
 
 class ComplianceManifestHistoryItemOut(StrictSchema):
@@ -138,6 +164,8 @@ class ComplianceManifestHistoryItemOut(StrictSchema):
     bundle_version: str
     verdict: str
     signature_status: str
+    cosign_status: str | None = None
+    cosign_bundle_sha256: str | None = None
     manifest_sha256: str
     files_count: int
 

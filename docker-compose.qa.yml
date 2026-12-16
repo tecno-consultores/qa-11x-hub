@@ -4,7 +4,7 @@
 
 services:
   uv-cache-init:
-    image: sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653
+    image: sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7
     pull_policy: if_not_present
     mem_limit: 256m
     restart: "no"
@@ -113,7 +113,7 @@ services:
       retries: 10
 
   qa-backend:
-    image: sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653
+    image: sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7
     hostname: qa_backend
     pull_policy: if_not_present
     mem_limit: 2g
@@ -147,12 +147,13 @@ services:
       PYTHONPATH: /app/src
     volumes:
       - ./backend:/app
+      - ./docs:/docs:ro
       - uv-cache:/tmp/uv-cache
     working_dir: /app
     command: bash -c "echo 'qa-backend ready'; sleep infinity"
 
   api:
-    image: sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653
+    image: sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7
     hostname: api
     pull_policy: if_not_present
     mem_limit: 2g
@@ -193,6 +194,7 @@ services:
       HUB_BOOTSTRAP_INGESTOR_TOKEN: "fake-hub-ingestor-token-11x-qa"
     volumes:
       - ./backend:/app
+      - ./docs:/docs:ro
       - uv-cache:/tmp/uv-cache
     working_dir: /app
     healthcheck:
@@ -334,7 +336,7 @@ services:
     command: bash -c "echo 'karatelabs ready'; sleep infinity"
 
   qa-lab:
-    image: sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653
+    image: sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7
     hostname: qa_lab
     pull_policy: if_not_present
     mem_limit: 2g

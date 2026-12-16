@@ -37,6 +37,7 @@ class DashboardSummaryOut(StrictSchema):
     version_drift_count: int
     fleet_drift_count: int
     verified_hmac_count: int
+    verified_cosign_count: int = 0
 
 
 class AuditLogEntryOut(StrictSchema):

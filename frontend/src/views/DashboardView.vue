@@ -5,6 +5,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import KpiGrid from '@/components/KpiGrid.vue';
 import RepoPostureTable from '@/components/RepoPostureTable.vue';
+import TrendsPanel from '@/components/TrendsPanel.vue';
 import { downloadComplianceExport, fetchWormCheckpoint } from '@/services/apiClient';
 import { useSessionStore } from '@/stores/session';
 
@@ -114,6 +115,7 @@ onUnmounted(() => {
     </div>
 
     <KpiGrid :summary="session.summary" :worm-status="session.wormStatus" />
+    <TrendsPanel />
     <RepoPostureTable :repositories="session.repositories" @select-repo="openRepoDetail" />
   </div>
 </template>

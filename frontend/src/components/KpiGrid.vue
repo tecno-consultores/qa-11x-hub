@@ -25,7 +25,7 @@ defineProps<{
       <p class="kpi-value">{{ summary.merge_ready_pct.toFixed(1) }}%</p>
       <p class="kpi-sub">
         {{ summary.merge_ready_count }} / {{ summary.total_repositories }} aprobados · HMAC:
-        {{ summary.verified_hmac_count }}
+        {{ summary.verified_hmac_count }} · Cosign: {{ summary.verified_cosign_count ?? 0 }}
       </p>
     </article>
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
 
-FROM --platform=$BUILDPLATFORM sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653 AS builder
+FROM --platform=$BUILDPLATFORM sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7 AS builder
 
 ARG TARGETARCH
 WORKDIR /tmp/build
@@ -18,7 +18,7 @@ RUN case "${TARGETARCH}" in \
     && uv export --frozen --no-dev --no-editable --no-emit-project --format requirements-txt -o /tmp/reqs.txt \
     && uv pip install --require-hashes --only-binary :all: --python-platform "${UV_PLAT}" --python-version 3.15 --target /tmp/site-packages -r /tmp/reqs.txt
 
-FROM sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653 AS runtime
+FROM sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7 AS runtime
 
 WORKDIR /app
 ENV PYTHONPATH="/opt/qa-hub-deps:/app/src" \

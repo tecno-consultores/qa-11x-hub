@@ -147,3 +147,17 @@ teardown() {
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"ca-bundle file not found"* ]]
 }
+
+@test "REQ-003: supports detached --cosign-bundle sidecar mount under Rule Zero offline dry-run" {
+  printf '{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}\n' >"${TEST_TMP}/att.cosign.bundle"
+
+  run "${SCRIPT_PATH}" \
+    --hub-url https://127.0.0.1:8443 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --attestation "${TEST_TMP}/att.json" \
+    --cosign-bundle "${TEST_TMP}/att.cosign.bundle" \
+    --dry-run
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--cosign-bundle /in/sidecar.cosign.bundle"* ]]
+  [[ "${output}" == *"--network none"* ]]
+}

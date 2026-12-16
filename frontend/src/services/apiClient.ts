@@ -5,9 +5,14 @@ import type {
   AuditCheckpoint,
   AuditLogEntry,
   ChainVerifyStatus,
+  CoverageMsiTrend,
   DashboardSummary,
+  FleetDriftTrend,
   RepositoryDetail,
   RepositorySummary,
+  SarifMttrTrend,
+  TrendWindow,
+  TrendsSummary,
 } from '@/types/hub';
 
 export class HubApiError extends Error {
@@ -96,6 +101,62 @@ export function fetchWormCheckpoint(token: string, forceRefresh = false): Promis
 
 export function fetchAuditLog(token: string, limit = 25): Promise<AuditLogEntry[]> {
   return apiClient.get<AuditLogEntry[]>(`/api/v1/audit-log?limit=${limit}`, token, false);
+}
+
+function buildTrendQuery(window: TrendWindow, repoId?: string): string {
+  const params = new URLSearchParams({ window });
+  if (repoId) {
+    params.set('repo_id', repoId);
+  }
+  return params.toString();
+}
+
+export function fetchTrendsSummary(
+  token: string,
+  window: TrendWindow = '30d',
+  repoId?: string
+): Promise<TrendsSummary> {
+  return apiClient.get<TrendsSummary>(
+    `/api/v1/trends/summary?${buildTrendQuery(window, repoId)}`,
+    token,
+    false
+  );
+}
+
+export function fetchSarifMttrTrend(
+  token: string,
+  window: TrendWindow = '30d',
+  repoId?: string
+): Promise<SarifMttrTrend> {
+  return apiClient.get<SarifMttrTrend>(
+    `/api/v1/trends/sarif-mttr?${buildTrendQuery(window, repoId)}`,
+    token,
+    false
+  );
+}
+
+export function fetchCoverageMsiTrend(
+  token: string,
+  window: TrendWindow = '30d',
+  repoId?: string
+): Promise<CoverageMsiTrend> {
+  return apiClient.get<CoverageMsiTrend>(
+    `/api/v1/trends/coverage-msi?${buildTrendQuery(window, repoId)}`,
+    token,
+    false
+  );
+}
+
+export function fetchFleetDriftTrend(
+  token: string,
+  window: TrendWindow = '30d',
+  repoId?: string
+): Promise<FleetDriftTrend> {
+  return apiClient.get<FleetDriftTrend>(
+    `/api/v1/trends/fleet-drift?${buildTrendQuery(window, repoId)}`,
+    token,
+    false
+  );
 }
 
 export async function downloadComplianceExport(

@@ -7,6 +7,17 @@ All notable changes to `qa-11x-hub` are documented in this file following [Keep 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+- **Graduated Wave 5 Milestone (`v1.2.0`) — Time-Series Trend Analytics, Consumer-First Mutation Ingestion & Pure-Python Server-Side Cosign Verification (`SPEC-HUB-V120-TRENDS-COSIGN` `REQ-001`–`REQ-006`):**
+  - **Consumer-First Mutation Ingestion (`I1`, `REQ-001`):** Extended `CiGateResultSchema` (`backend/src/qa_hub/domain/governance.py`, keeping `extra="forbid"` and `schema_version: "1.0.0"`) and `CiGateRun` with strictly optional additive `mutation_msi_pct` (`0..100`) and `mutation_mode` (`full` | `incremental`) preserving `100%` backward compatibility with `v1.0.0` payloads.
+  - **PostgreSQL 17 Alembic Migration `20261216_0003` (`REQ-002`):** Added strictly additive nullable columns (`repositories.cosign_public_key_pem`, `attestations.{cosign_status,cosign_bundle_sha256}`, `compliance_manifests.{cosign_status,cosign_bundle_sha256}`, `ci_gate_runs.{mutation_msi_pct,mutation_mode}`, `sarif_findings.resolved_at`), append-only tenant-isolated `fleet_snapshots` table (`ENABLE` + `FORCE ROW LEVEL SECURITY` + `CREATE INDEX CONCURRENTLY`, `11/11` RLS tables), and additive `v_tenant_repository_posture` columns — certified with `alembic check` (`0` drift) and `Squawk` PG17 Gate 7 (`0` active `HIGH` lock hazards).
+  - **Pure-Python Server-Side Cosign Verification (`REQ-003`):** Added `backend/src/qa_hub/domain/cosign.py` (`cryptography` ECDSA/Ed25519 + DSSE, `0` subprocesses, `0` external network/Rekor calls), `POST /api/v1/repositories/{repo_id}/cosign-key` (rejecting `PRIVATE KEY` with `HTTP 422` `SEC-06`), detached `X-QA11X-Cosign-Bundle` / `cosign_bundle` verification on `/api/v1/ingest/{attestation,compliance-manifest,fleet-lock}` (`VERIFIED_COSIGN` or fail-closed `HTTP 422` `INVALID_COSIGN` + WORM rejection log), and `--cosign-bundle` support in `scripts/hub-ingest.sh` (`100755`, `QA-CLI-DUAL-UX-01`) and `scripts/hub_ingest_client.py`.
+  - **Read-Only Tenant-Isolated Trend APIs (`REQ-004`):** Added `GET /api/v1/trends/{summary,sarif-mttr,coverage-msi,fleet-drift}?window=30d|90d|180d[&repo_id=...]` enforcing PG17 `FORCE RLS` (`404` on cross-tenant `repo_id`, `422` on invalid `window`, `0` source code) with exact `sarif_findings.resolved_at` MTTR calculation, coverage+MSI curves, historical `fleet_drift_count`, and Cosign vs HMAC verification counts.
+  - **Zero-CDN Pure-SVG Vue 3 Executive Trends & Cosign Badge (`REQ-005`):** Added `TrendSparkChart.vue` (`<svg role="img" aria-label>` + accessible data-table toggle, zero inline `style`, zero `v-html`, zero CDN) and `TrendsPanel.vue` (`30d`/`90d`/`180d` window toggles) wired into `DashboardView.vue` and `RepoDetailView.vue`, plus **Cosign Verified** badges (`getCosignBadge`) and MSI mutation columns — certified with `0` WCAG 2.1 AA violations in Dark & Light themes (`Playwright + Axe` at `1280x720`), `0` orphan `.vue` components (`9` checked), and `0` orphan API endpoints (`23` routes ↔ `11` UI calls).
+  - **Contract Freeze & Image Rotation (`REQ-006`):** Regenerated `docs/schemas/openapi-v1.json` (`1.2.0`, `21` paths, additive-only), updated `architecture/qa-11x-hub.calm.json` (`1.2.0`), rotated `sinfallas/base-python-uv:3.15` to `@sha256:b7b2fe03...` (`squawk`/`cosign`/`zizmor`), and passed full 11X suite (`98.20%` backend branch cov, `95.98%` frontend branch cov, `99.07%` Bash kcov, Karate `5/5`, Playwright+Axe `2/2`, live PG17 RLS + `verify_lab.py` `0.04s`).
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

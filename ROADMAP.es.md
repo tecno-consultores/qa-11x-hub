@@ -13,13 +13,13 @@
 > **POLÍTICA DE HOJA DE RUTA VIVA (Patrón A — Estándar QA-11X):**
 > 1. Este archivo registra **únicamente hitos activos (`🚧 En Progreso`) y planificados (`⏳ Pendiente`)** para que mantenedores y agentes IA vean siempre las prioridades vigentes sin ruido histórico de tokens.
 > 2. Al alcanzar el `100%` en un hito, resume los entregables bajo `## [Unreleased]` en [`CHANGELOG.es.md`](CHANGELOG.es.md) (y su par canónico `CHANGELOG.md`), y gradúalo fuera de `ROADMAP.md` / `ROADMAP.es.md`.
-> 3. **Historial Entregado (`v0.1.0`, `v0.2.0`, `v0.3.0`, Hito 3 `v1.0.0` Freeze de Contratos y Checkpoint WORM):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md), [`SECURITY.es.md`](SECURITY.es.md) y `git log`.
+> 3. **Historial Entregado (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` Freeze de Contratos y Checkpoint WORM, `v1.2.0` Ola 5 Tendencias, Ingesta de Mutación y Cosign en Python Puro):** Preservado permanentemente en [`CHANGELOG.es.md`](CHANGELOG.es.md), [`TESTING.es.md`](TESTING.es.md), [`SECURITY.es.md`](SECURITY.es.md) y `git log`.
 
 ---
 
 ## 📊 Hitos Activos y Planificados
 
-> _No hay hitos activos ni planificados en cola actualmente (Hito 3 `v1.0.0` graduado; consulta [`CHANGELOG.es.md`](CHANGELOG.es.md) y [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) para el estado del ecosistema)._
+> _No hay hitos activos ni planificados en cola actualmente (`v1.2.0` Ola 5 graduado; consulta [`CHANGELOG.es.md`](CHANGELOG.es.md) y [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) para el estado del ecosistema)._
 
 ---
 

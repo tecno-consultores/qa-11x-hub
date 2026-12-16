@@ -107,6 +107,8 @@ class CiGateResultSchema(BaseModel):
     exit_code: int = Field(ge=0, le=255)
     coverage: dict[str, Any] | None = None
     tests: dict[str, Any] | None = None
+    mutation_msi_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    mutation_mode: Literal["full", "incremental"] | None = None
 
 
 def _parse_utc(ts_raw: str) -> datetime:

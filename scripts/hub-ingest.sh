@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-readonly PYTHON_IMAGE="sinfallas/base-python-uv:3.15@sha256:af07117bff4fe45e86f38e474ad16b45c8fd7e20b07952d1ec6d9d8a85b78653"
+readonly PYTHON_IMAGE="sinfallas/base-python-uv:3.15@sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7"
 
 usage() {
   cat <<'EOF'
@@ -24,12 +24,22 @@ Options:
   --qa11x-version <ver>          Optional QA-11X version override with --metadata
   --compliance-manifest <path>   Path to bundle-manifest.json (schema_version 1)
   --ci-gate <path>               Path to ci_gate_result.json (schema_version 1.0.0)
+  --cosign-bundle <path>         Optional detached .cosign.bundle sidecar sent via X-QA11X-Cosign-Bundle
   --strip-snippets               Strip SARIF snippet/contextRegion/contents/rendered before POST (SEC-06)
   --ca-bundle <path>             Path to custom TLS CA certificate bundle PEM
   --token-file <path>            Path to chmod 0600 file containing Bearer API token
   --docker-network <name>        Optional Docker network name (default: host)
   --dry-run                      Validate files and compute deterministic Idempotency-Key without HTTP POST
   -h, --help                     Show this help message and exit
+
+Exit codes:
+  0  Success (or --dry-run / --help)
+  1  Artifact missing, permission error, or Hub HTTP failure
+  2  CLI argument/usage error or forbidden argv token
+
+Examples:
+  hub-ingest.sh --hub-url http://127.0.0.1:8080 --repo-slug org/repo --attestation pr_verdict_attestation.json --cosign-bundle pr_verdict_attestation.json.cosign.bundle --dry-run
+  HUB_API_TOKEN=... hub-ingest.sh --hub-url https://hub.local --repo-slug org/repo --ci-gate ci_gate_result.json
 EOF
 }
 
@@ -80,6 +90,7 @@ main() {
   local qa11x_version=""
   local compliance_manifest=""
   local ci_gate=""
+  local cosign_bundle=""
   local strip_snippets="0"
   local ca_bundle=""
   local token_file=""
@@ -135,6 +146,10 @@ main() {
         ;;
       --ci-gate)
         ci_gate="${2:-}"
+        shift 2
+        ;;
+      --cosign-bundle)
+        cosign_bundle="${2:-}"
         shift 2
         ;;
       --strip-snippets)
@@ -198,6 +213,7 @@ main() {
   mount_optional_artifact "${metadata}" "metadata" "/in/metadata.json" "--metadata"
   mount_optional_artifact "${compliance_manifest}" "compliance-manifest" "/in/compliance-manifest.json" "--compliance-manifest"
   mount_optional_artifact "${ci_gate}" "ci-gate" "/in/ci-gate.json" "--ci-gate"
+  mount_optional_artifact "${cosign_bundle}" "cosign-bundle" "/in/sidecar.cosign.bundle" "--cosign-bundle"
   mount_optional_artifact "${ca_bundle}" "ca-bundle" "/in/ca-bundle.pem" "--ca-bundle"
 
   if [[ -n "${qa11x_version}" ]]; then

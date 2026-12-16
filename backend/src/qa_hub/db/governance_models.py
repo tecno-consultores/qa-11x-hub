@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -14,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -81,6 +83,9 @@ class SarifFinding(Base):
     suppression_first_seen_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class ComplianceManifest(Base):
@@ -122,6 +127,8 @@ class ComplianceManifest(Base):
     signature_status: Mapped[str] = mapped_column(String(32), nullable=False)
     manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     hmac_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cosign_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cosign_bundle_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     files_count: Mapped[int] = mapped_column(Integer, nullable=False)
     resolved_counts: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -175,7 +182,47 @@ class CiGateRun(Base):
     verdict_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
     exports: Mapped[str | None] = mapped_column(String(240), nullable=True)
     summary_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    mutation_msi_pct: Mapped[Decimal | None] = mapped_column(
+        Numeric(5, 2), nullable=True
+    )
+    mutation_mode: Mapped[str | None] = mapped_column(String(16), nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class FleetSnapshot(Base):
+    """Historical append-only fleet.lock.json drift and Cosign snapshot per repository."""
+
+    __tablename__ = "fleet_snapshots"
+    __table_args__ = (
+        Index(
+            "ix_fleet_snapshots_tenant_repo_created",
+            "tenant_id",
+            "repository_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    repository_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("repositories.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    fleet_lock_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    fleet_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    fleet_drift_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    cosign_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cosign_bundle_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

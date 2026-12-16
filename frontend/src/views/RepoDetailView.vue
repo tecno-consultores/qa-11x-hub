@@ -3,10 +3,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import TrendsPanel from '@/components/TrendsPanel.vue';
 import { fetchAuditLog, fetchRepositoryDetail, fetchWormVerifyChain } from '@/services/apiClient';
 import { useSessionStore } from '@/stores/session';
 import type { AuditLogEntry, ChainVerifyStatus, RepositoryDetail } from '@/types/hub';
-import { formatPct, getCiGateBadge, getSignatureBadge, getVerdictBadge } from '@/utils/badges';
+import {
+  formatPct,
+  getCiGateBadge,
+  getCosignBadge,
+  getSignatureBadge,
+  getVerdictBadge,
+} from '@/utils/badges';
 
 const props = defineProps<{
   repoId: string;
@@ -94,6 +101,8 @@ onMounted(() => {
         </span>
       </div>
 
+      <TrendsPanel :repo-id="props.repoId" />
+
       <h2 class="section-heading">Historial de Atestaciones Verificadas</h2>
       <div v-if="detail.attestations.length === 0" class="empty-state">
         Sin atestaciones ingeridas para este repositorio.
@@ -120,10 +129,19 @@ onMounted(() => {
                 </span>
               </td>
               <td>
-                <span :class="getSignatureBadge(att.signature_status).cssClass">
-                  {{ getSignatureBadge(att.signature_status).glyph }}
-                  {{ getSignatureBadge(att.signature_status).label }}
-                </span>
+                <div class="badge-row">
+                  <span :class="getSignatureBadge(att.signature_status).cssClass">
+                    {{ getSignatureBadge(att.signature_status).glyph }}
+                    {{ getSignatureBadge(att.signature_status).label }}
+                  </span>
+                  <span
+                    v-if="att.cosign_status === 'VERIFIED_COSIGN'"
+                    :class="getCosignBadge(att.cosign_status).cssClass"
+                  >
+                    {{ getCosignBadge(att.cosign_status).glyph }}
+                    {{ getCosignBadge(att.cosign_status).label }}
+                  </span>
+                </div>
               </td>
               <td class="num-col">{{ formatPct(att.line_coverage_pct) }}</td>
               <td class="num-col">{{ formatPct(att.branch_coverage_pct) }}</td>
@@ -195,6 +213,7 @@ onMounted(() => {
               <th scope="col">Proveedor</th>
               <th scope="col">Tier</th>
               <th scope="col">Veredicto</th>
+              <th scope="col" class="num-col">MSI Mutación</th>
               <th scope="col" class="num-col">Exit</th>
               <th scope="col" class="num-col">Omitidas</th>
             </tr>
@@ -207,6 +226,10 @@ onMounted(() => {
                 <span :class="getCiGateBadge(gate.verdict).cssClass">
                   {{ getCiGateBadge(gate.verdict).glyph }} {{ getCiGateBadge(gate.verdict).label }}
                 </span>
+              </td>
+              <td class="num-col">
+                {{ formatPct(gate.mutation_msi_pct ?? null) }}
+                <span v-if="gate.mutation_mode" class="muted-text">({{ gate.mutation_mode }})</span>
               </td>
               <td class="num-col">{{ gate.exit_code }}</td>
               <td class="num-col">{{ gate.skipped_gates }}</td>
@@ -235,10 +258,19 @@ onMounted(() => {
               <td class="mono">{{ man.bundle_version }}</td>
               <td>{{ man.verdict }}</td>
               <td>
-                <span :class="getSignatureBadge(man.signature_status).cssClass">
-                  {{ getSignatureBadge(man.signature_status).glyph }}
-                  {{ getSignatureBadge(man.signature_status).label }}
-                </span>
+                <div class="badge-row">
+                  <span :class="getSignatureBadge(man.signature_status).cssClass">
+                    {{ getSignatureBadge(man.signature_status).glyph }}
+                    {{ getSignatureBadge(man.signature_status).label }}
+                  </span>
+                  <span
+                    v-if="man.cosign_status === 'VERIFIED_COSIGN'"
+                    :class="getCosignBadge(man.cosign_status).cssClass"
+                  >
+                    {{ getCosignBadge(man.cosign_status).glyph }}
+                    {{ getCosignBadge(man.cosign_status).label }}
+                  </span>
+                </div>
               </td>
               <td class="num-col">{{ man.files_count }}</td>
               <td class="mono">{{ man.manifest_sha256.slice(0, 16) }}</td>

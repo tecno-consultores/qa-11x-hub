@@ -71,6 +71,7 @@ const DETAIL: RepositoryDetail = {
       verdict: 'APTO PARA MERGE',
       risk_level: 'BAJO',
       signature_status: 'VERIFIED_HMAC',
+      cosign_status: 'VERIFIED_COSIGN',
       line_coverage_pct: 98.5,
       branch_coverage_pct: 96.0,
       release_gate_decision: 'GO',
@@ -112,6 +113,8 @@ const DETAIL: RepositoryDetail = {
       verdict: 'PASS',
       exit_code: 0,
       skipped_gates: 0,
+      mutation_msi_pct: 89.5,
+      mutation_mode: 'incremental',
     },
   ],
   compliance_manifests: [
@@ -121,6 +124,7 @@ const DETAIL: RepositoryDetail = {
       bundle_version: '0.2.0',
       verdict: 'APTO PARA MERGE',
       signature_status: 'VERIFIED_HMAC',
+      cosign_status: 'VERIFIED_COSIGN',
       manifest_sha256: 'f'.repeat(64),
       files_count: 3,
     },
@@ -155,6 +159,69 @@ const AUDIT_LOGS: AuditLogEntry[] = [
 describe('DashboardView and RepoDetailView', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(apiClient, 'fetchTrendsSummary').mockResolvedValue({
+      window: '30d',
+      days: 30,
+      repo_id: null,
+      generated_at_utc: '2026-12-16T12:00:00Z',
+      sarif_mttr_mean_hours: 4.5,
+      sarif_mttr_median_hours: 4.0,
+      sarif_resolved_count: 2,
+      sarif_open_count: 1,
+      latest_line_coverage_pct: 98.5,
+      latest_branch_coverage_pct: 96.0,
+      latest_mutation_msi_pct: 89.5,
+      latest_mutation_mode: 'incremental',
+      latest_fleet_drift_count: 0,
+      verification_counts: {
+        verified_cosign: 1,
+        verified_hmac: 1,
+        verified_sha256_only: 0,
+        unsigned_cosign: 0,
+      },
+    });
+    vi.spyOn(apiClient, 'fetchSarifMttrTrend').mockResolvedValue({
+      window: '30d',
+      days: 30,
+      repo_id: null,
+      mean_resolution_hours: 4.5,
+      median_resolution_hours: 4.0,
+      resolved_total: 2,
+      open_total: 1,
+      points: [
+        { bucket_date: '2026-12-15', resolved_count: 2, mean_hours: 4.5, median_hours: 4.0 },
+      ],
+    });
+    vi.spyOn(apiClient, 'fetchCoverageMsiTrend').mockResolvedValue({
+      window: '30d',
+      days: 30,
+      repo_id: null,
+      points: [
+        {
+          bucket_date: '2026-12-15',
+          line_coverage_pct: 98.5,
+          branch_coverage_pct: 96.0,
+          mutation_msi_pct: 89.5,
+          mutation_mode: 'incremental',
+          samples_count: 2,
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'fetchFleetDriftTrend').mockResolvedValue({
+      window: '30d',
+      days: 30,
+      repo_id: null,
+      latest_drift_count: 0,
+      max_drift_count: 1,
+      points: [
+        {
+          bucket_date: '2026-12-15',
+          fleet_drift_count: 0,
+          cosign_verified_count: 1,
+          snapshots_count: 1,
+        },
+      ],
+    });
   });
 
   afterEach(() => {

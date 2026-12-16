@@ -20,10 +20,15 @@ from qa_hub.db.models import (
     SarifFinding,
     SarifReport,
 )
+from qa_hub.domain.cosign import (
+    compute_public_key_sha256,
+    validate_cosign_public_key_pem,
+)
 from qa_hub.schemas.repository import (
     AttestationItemOut,
     CiGateHistoryItemOut,
     ComplianceManifestHistoryItemOut,
+    CosignKeyUpdateOut,
     HmacKeyRotateOut,
     RepositoryCreate,
     RepositoryDetailOut,
@@ -70,6 +75,14 @@ class HmacRotateCommand:
     vault: VaultService
 
 
+@dataclass(frozen=True, slots=True)
+class CosignKeyCommand:
+    """Parameters for registering or rotating a repository Cosign public key PEM."""
+
+    repo_id: uuid.UUID
+    raw_public_key_pem: str
+
+
 def _to_float_or_none(val: Any) -> float | None:
     return float(val) if val is not None else None
 
@@ -107,6 +120,11 @@ def map_posture_row(row: dict[str, Any], latest_qa11x: str) -> RepositorySummary
         latest_compliance_verdict=row.get("latest_compliance_verdict"),
         latest_compliance_sha256=row.get("latest_compliance_sha256"),
         latest_compliance_at=row.get("latest_compliance_at"),
+        cosign_configured=bool(row.get("cosign_configured", False)),
+        latest_cosign_status=row.get("latest_cosign_status"),
+        latest_mutation_msi_pct=_to_float_or_none(row.get("latest_mutation_msi_pct")),
+        latest_mutation_mode=row.get("latest_mutation_mode"),
+        latest_compliance_cosign_status=row.get("latest_compliance_cosign_status"),
     )
 
 
@@ -143,6 +161,11 @@ async def create_repository(
         raise DuplicateResourceError(f"Repository '{slug}' already exists")
 
     repo_id = uuid.uuid4()
+    cosign_pem = (
+        validate_cosign_public_key_pem(payload.cosign_public_key_pem)
+        if payload.cosign_public_key_pem
+        else None
+    )
     cipher, nonce, kid = _encrypt_optional_hmac(
         vault, auth.tenant_id, repo_id, payload.hmac_key
     )
@@ -157,6 +180,7 @@ async def create_repository(
         hmac_key_ciphertext=cipher,
         hmac_key_nonce=nonce,
         hmac_key_kid=kid,
+        cosign_public_key_pem=cosign_pem,
         fleet_drift_count=0,
         created_at=now,
         updated_at=now,
@@ -174,6 +198,7 @@ async def create_repository(
                 "declared_tier": repo.declared_tier,
                 "qa11x_version": repo.qa11x_version,
                 "hmac_configured": cipher is not None,
+                "cosign_configured": cosign_pem is not None,
             },
         ),
     )
@@ -185,6 +210,7 @@ async def create_repository(
         qa11x_version=repo.qa11x_version,
         version_drift=False,
         hmac_configured=cipher is not None,
+        cosign_configured=cosign_pem is not None,
         fleet_lock_sha256=None,
         fleet_version=None,
         fleet_drift_count=0,
@@ -200,6 +226,48 @@ async def create_repository(
         latest_sarif_medium=0,
         latest_sarif_low=0,
         latest_suppression_count=0,
+    )
+
+
+async def update_repository_cosign_key(
+    session: AsyncSession,
+    auth: AuthContext,
+    cmd: CosignKeyCommand,
+) -> CosignKeyUpdateOut:
+    """Register or rotate a repository's Cosign PEM public key (rejects private keys)."""
+    assert_service_role(auth, ADMIN_ROLES)
+    normalized_pem = validate_cosign_public_key_pem(cmd.raw_public_key_pem)
+    repo = (
+        await session.execute(
+            select(Repository).where(
+                Repository.id == cmd.repo_id, Repository.tenant_id == auth.tenant_id
+            )
+        )
+    ).scalar_one_or_none()
+    if repo is None:
+        raise ResourceNotFoundError("Repository not found")
+
+    key_sha256 = compute_public_key_sha256(normalized_pem)
+    updated_at = datetime.now(UTC)
+    repo.cosign_public_key_pem = normalized_pem
+    repo.updated_at = updated_at
+    await session.flush()
+    await write_worm_audit(
+        session,
+        auth,
+        AuditWriteInput(
+            resource_name=repo.slug,
+            action="repository.cosign_key.update",
+            outcome="ALLOWED",
+            details={"public_key_sha256": key_sha256},
+        ),
+    )
+    return CosignKeyUpdateOut(
+        repository_id=repo.id,
+        slug=repo.slug,
+        cosign_configured=True,
+        public_key_sha256=key_sha256,
+        updated_at_utc=updated_at,
     )
 
 
@@ -298,6 +366,8 @@ def _map_attestation(row: Attestation) -> AttestationItemOut:
         verdict=row.verdict,
         risk_level=row.risk_level,
         signature_status=row.signature_status,
+        cosign_status=row.cosign_status,
+        cosign_bundle_sha256=row.cosign_bundle_sha256,
         line_coverage_pct=_to_float_or_none(row.line_coverage_pct),
         branch_coverage_pct=_to_float_or_none(row.branch_coverage_pct),
         release_gate_decision=row.release_gate_decision,

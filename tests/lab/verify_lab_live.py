@@ -36,6 +36,7 @@ _ALL_RLS_TABLES = (
     "sarif_findings",
     "compliance_manifests",
     "ci_gate_runs",
+    "fleet_snapshots",
     "idempotency_records",
     "audit_log_worm",
 )

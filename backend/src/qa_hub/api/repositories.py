@@ -22,6 +22,8 @@ from qa_hub.api.deps import (
 )
 from qa_hub.config import Settings
 from qa_hub.schemas.repository import (
+    CosignKeyUpdateIn,
+    CosignKeyUpdateOut,
     HmacKeyRotateIn,
     HmacKeyRotateOut,
     RepositoryCreate,
@@ -32,12 +34,14 @@ from qa_hub.security.rbac import AuthContext
 from qa_hub.security.vault import VaultService
 from qa_hub.services.idempotency import AsyncCacheClient
 from qa_hub.services.repo_service import (
+    CosignKeyCommand,
     HmacRotateCommand,
     RepoListFilters,
     create_repository,
     get_repository_detail,
     list_repositories,
     rotate_repository_hmac_key,
+    update_repository_cosign_key,
 )
 
 router = APIRouter(prefix="/api/v1/repositories", tags=["repositories"])
@@ -135,4 +139,35 @@ async def post_rotate_hmac_key(
         settings=settings,
         mutation=mutation,
         action=lambda: rotate_repository_hmac_key(session, auth, cmd),
+    )
+
+
+# api-parity-ignore: Owner API/CLI Cosign public key registration endpoint (non-browser admin flow)
+@router.post("/{repo_id}/cosign-key", response_model=CosignKeyUpdateOut)
+async def post_update_cosign_key(
+    repo_id: uuid.UUID,
+    payload: CosignKeyUpdateIn,
+    session: AsyncSession = Depends(get_db_session),
+    auth: AuthContext = Depends(get_auth_context),
+    idempotency_key: str = Depends(require_idempotency_key),
+    cache: AsyncCacheClient = Depends(get_cache_client),
+    settings: Settings = Depends(get_app_settings),
+) -> JSONResponse:
+    """Register or rotate a repository's Cosign PEM public key (rejects private keys)."""
+    mutation = MutationRequest(
+        endpoint=f"POST:/api/v1/repositories/{repo_id}/cosign-key",
+        idempotency_key=idempotency_key,
+        request_payload=payload.model_dump(mode="json"),
+        success_status=200,
+    )
+    cmd = CosignKeyCommand(
+        repo_id=repo_id, raw_public_key_pem=payload.cosign_public_key_pem
+    )
+    return await execute_idempotent(
+        session=session,
+        auth=auth,
+        cache=cache,
+        settings=settings,
+        mutation=mutation,
+        action=lambda: update_repository_cosign_key(session, auth, cmd),
     )

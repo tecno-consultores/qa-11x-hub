@@ -24,6 +24,13 @@ from typing import Any
 import hub_ingest_client
 from qa_hub.config import Settings, validate_production_secrets
 from qa_hub.domain.attestation import SignatureStatus, verify_attestation
+from qa_hub.domain.cosign import (
+    CosignKeyValidationError,
+    CosignStatus,
+    CosignVerificationError,
+    validate_cosign_public_key_pem,
+    verify_cosign_bundle_offline,
+)
 from qa_hub.domain.fleet_lock import FleetLockValidationError, evaluate_fleet_lock
 from qa_hub.domain.governance import (
     GovernancePayloadError,
@@ -101,6 +108,61 @@ def _verify_nominal(work_lab: Path) -> None:
     ci_gate = parse_ci_gate_result(_load_json(nom / "ci_gate_result.json"))
     assert ci_gate.verdict == "PASS"
     assert ci_gate.provider == "gitlab"
+
+    # v1.2.0 REQ-001 & REQ-003: Consumer-First mutation fields + pure-Python Cosign offline roundtrip
+    ci_mut = parse_ci_gate_result(
+        {
+            **_load_json(nom / "ci_gate_result.json"),
+            "mutation_msi_pct": 88.4,
+            "mutation_mode": "incremental",
+        }
+    )
+    assert ci_mut.mutation_msi_pct == 88.4
+    assert ci_mut.mutation_mode == "incremental"
+
+    import base64 as _b64
+    from cryptography.hazmat.primitives import hashes as _hashes
+    from cryptography.hazmat.primitives import serialization as _ser
+    from cryptography.hazmat.primitives.asymmetric import ec as _ec
+
+    _priv = _ec.generate_private_key(_ec.SECP256R1())
+    _pub_pem = _priv.public_key().public_bytes(
+        _ser.Encoding.PEM, _ser.PublicFormat.SubjectPublicKeyInfo
+    ).decode("utf-8")
+    _priv_pem = _priv.private_bytes(
+        _ser.Encoding.PEM, _ser.PrivateFormat.PKCS8, _ser.NoEncryption()
+    ).decode("utf-8")
+    assert "BEGIN PUBLIC KEY" in validate_cosign_public_key_pem(_pub_pem)
+    _assert_raises(
+        CosignKeyValidationError,
+        lambda: validate_cosign_public_key_pem(_priv_pem),
+        "Cosign SEC-06 private key rejection",
+    )
+    _att_doc = _load_json(nom / "pr_verdict_attestation.json")
+    _att_bytes = json.dumps(
+        _att_doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    _bundle = {
+        "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "messageSignature": {
+            "messageDigest": {
+                "algorithm": "SHA2_256",
+                "digest": _b64.b64encode(hashlib.sha256(_att_bytes).digest()).decode("ascii"),
+            },
+            "signature": _b64.b64encode(
+                _priv.sign(_att_bytes, _ec.ECDSA(_hashes.SHA256()))
+            ).decode("ascii"),
+        },
+    }
+    _cosign_ok = verify_cosign_bundle_offline(_att_doc, _bundle, _pub_pem)
+    assert _cosign_ok.status == CosignStatus.VERIFIED_COSIGN
+    _assert_raises(
+        CosignVerificationError,
+        lambda: verify_cosign_bundle_offline(
+            {**_att_doc, "verdict": "BLOQUEADO"}, _bundle, _pub_pem
+        ),
+        "Cosign tamper mutant",
+    )
 
 
 def _verify_degraded_and_mutants(work_lab: Path) -> None:
@@ -277,11 +339,12 @@ def _verify_governance_files() -> None:
     assert cfg["governanceDocs"]["ROADMAP.md"] == "enabled"
 
     calm = _load_json(REPO_ROOT / "architecture" / "qa-11x-hub.calm.json")
-    assert calm["metadata"][0]["qa-11x"]["version"] == "1.0.0"
+    assert calm["metadata"][0]["qa-11x"]["version"] == "1.2.0"
 
     openapi = _load_json(REPO_ROOT / "docs" / "schemas" / "openapi-v1.json")
-    assert openapi["x-qa-11x-contract-freeze"]["version"] == "1.0.0"
+    assert openapi["x-qa-11x-contract-freeze"]["version"] == "1.2.0"
     assert "/api/v1/audit-log/checkpoint" in openapi["paths"]
+    assert "/api/v1/trends/summary" in openapi["paths"]
 
     for readme_name in ("README.md", "README.es.md"):
         content = (REPO_ROOT / readme_name).read_text(encoding="utf-8")

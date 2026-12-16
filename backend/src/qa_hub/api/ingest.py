@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,6 +47,9 @@ async def post_ingest_attestation(
     session: AsyncSession = Depends(get_db_session),
     auth: AuthContext = Depends(require_ingest_auth),
     idempotency_key: str = Depends(require_idempotency_key),
+    cosign_bundle_header: str | None = Header(
+        default=None, alias="X-QA11X-Cosign-Bundle"
+    ),
     cache: AsyncCacheClient = Depends(get_cache_client),
     settings: Settings = Depends(get_app_settings),
     vault: VaultService = Depends(get_vault_service),
@@ -57,11 +60,15 @@ async def post_ingest_attestation(
         idempotency_key=idempotency_key,
         vault=vault,
         max_sarif_bytes=settings.hub_max_sarif_bytes,
+        cosign_bundle_header=cosign_bundle_header,
     )
+    req_data = payload.model_dump(mode="json")
+    if cosign_bundle_header:
+        req_data["_cosign_header"] = cosign_bundle_header
     mutation = MutationRequest(
         endpoint="POST:/api/v1/ingest/attestation",
         idempotency_key=idempotency_key,
-        request_payload=payload.model_dump(mode="json"),
+        request_payload=req_data,
         success_status=201,
     )
     return await execute_idempotent(
@@ -115,6 +122,9 @@ async def post_ingest_fleet_lock(
     session: AsyncSession = Depends(get_db_session),
     auth: AuthContext = Depends(require_ingest_auth),
     idempotency_key: str = Depends(require_idempotency_key),
+    cosign_bundle_header: str | None = Header(
+        default=None, alias="X-QA11X-Cosign-Bundle"
+    ),
     cache: AsyncCacheClient = Depends(get_cache_client),
     settings: Settings = Depends(get_app_settings),
     vault: VaultService = Depends(get_vault_service),
@@ -125,11 +135,15 @@ async def post_ingest_fleet_lock(
         idempotency_key=idempotency_key,
         vault=vault,
         max_sarif_bytes=settings.hub_max_sarif_bytes,
+        cosign_bundle_header=cosign_bundle_header,
     )
+    req_data = payload.model_dump(mode="json")
+    if cosign_bundle_header:
+        req_data["_cosign_header"] = cosign_bundle_header
     mutation = MutationRequest(
         endpoint="POST:/api/v1/ingest/fleet-lock",
         idempotency_key=idempotency_key,
-        request_payload=payload.model_dump(mode="json"),
+        request_payload=req_data,
         success_status=201,
     )
     return await execute_idempotent(

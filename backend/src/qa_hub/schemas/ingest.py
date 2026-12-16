@@ -18,6 +18,8 @@ class AttestationIngestIn(StrictSchema):
 
     repo_slug: str = Field(min_length=3, max_length=180)
     attestation: dict[str, Any]
+    cosign_bundle: dict[str, Any] | None = None
+    cosign_payload_b64: str | None = Field(default=None, max_length=131_072)
 
 
 class AttestationIngestOut(StrictSchema):
@@ -27,6 +29,8 @@ class AttestationIngestOut(StrictSchema):
     repository_id: uuid.UUID
     repo_slug: str
     signature_status: str
+    cosign_status: str = "UNSIGNED"
+    cosign_bundle_sha256: str | None = None
     verdict: str
     risk_level: str
     line_coverage_pct: float | None
@@ -66,6 +70,8 @@ class FleetLockIngestIn(StrictSchema):
     repo_slug: str = Field(min_length=3, max_length=180)
     fleet_lock: dict[str, Any]
     baseline_digests: dict[str, str] | None = None
+    cosign_bundle: dict[str, Any] | None = None
+    cosign_payload_b64: str | None = Field(default=None, max_length=131_072)
 
 
 class FleetLockIngestOut(StrictSchema):
@@ -80,6 +86,8 @@ class FleetLockIngestOut(StrictSchema):
     drifted_images: list[str]
     deprecated_format: bool = False
     certified_at: str | None = None
+    cosign_status: str = "UNSIGNED"
+    cosign_bundle_sha256: str | None = None
 
 
 class MetadataIngestIn(StrictSchema):
@@ -106,6 +114,8 @@ class ComplianceManifestIngestIn(StrictSchema):
 
     repo_slug: str = Field(min_length=3, max_length=180)
     manifest: dict[str, Any]
+    cosign_bundle: dict[str, Any] | None = None
+    cosign_payload_b64: str | None = Field(default=None, max_length=131_072)
 
 
 class ComplianceManifestIngestOut(StrictSchema):
@@ -117,6 +127,8 @@ class ComplianceManifestIngestOut(StrictSchema):
     bundle_version: str
     verdict: str
     signature_status: str
+    cosign_status: str = "UNSIGNED"
+    cosign_bundle_sha256: str | None = None
     manifest_sha256: str
     files_count: int
     resolved_counts: dict[str, int]
@@ -141,4 +153,6 @@ class CiGateIngestOut(StrictSchema):
     verdict: str
     exit_code: int
     skipped_gates: int
+    mutation_msi_pct: float | None = None
+    mutation_mode: str | None = None
     ingested_at_utc: datetime

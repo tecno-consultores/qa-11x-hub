@@ -4,15 +4,15 @@
 
 ## Primary CLI & API Surface
 - Ingestion wrapper (`./scripts/hub-ingest.sh`, `100755`, Rule Zero Docker):
-  - Flags: `--hub-url <url>`, `--repo-slug <org/repo>`, `--attestation <path>`, `--sarif <path>`, `--ci-gate <path>`, `--metadata <path>`, `--fleet-lock <path>`, `--compliance-manifest <path>`, `--strip-snippets`, `--ca-bundle <pem>`, `--json`, `--help`.
-  - Enforces deterministic `Idempotency-Key` headers, duplicate JSON key rejection, and zero source-snippet emission.
+  - Flags: `--hub-url <url>`, `--repo-slug <org/repo>`, `--attestation <path>`, `--sarif <path>`, `--ci-gate <path>`, `--metadata <path>`, `--fleet-lock <path>`, `--compliance-manifest <path>`, `--cosign-bundle <path>`, `--strip-snippets`, `--ca-bundle <pem>`, `--dry-run`, `--help`.
+  - Enforces deterministic `Idempotency-Key` headers, duplicate JSON key rejection, optional `X-QA11X-Cosign-Bundle` sidecar header, and zero source-snippet emission.
   - Exit codes: `0` PASS, `1` HTTP/verification failure, `2` CLI/`SEC-PATH-01` error.
-- REST API v1 (`contracts/openapi-v1.json`):
-  - `POST /api/v1/ingest/attestation` (`pr_verdict_attestation.json` v1, canonical `attestation_sha256` + HMAC / Wave 5 Cosign verification)
-  - `POST /api/v1/ingest/sarif` (SARIF 2.1.0, 4-level `R6`, `partialFingerprints` dedup, zero snippets)
-  - `POST /api/v1/ingest/ci-gate` (`ci_gate_result.json` `1.0.0`, `CiGateResultSchema` `extra="forbid"` — Consumer-First `I1`!)
-  - `POST /api/v1/ingest/metadata` (`.qa-11x.json` v3), `POST /api/v1/ingest/fleet-lock` (`fleet.lock.json` `"1.0"`), `POST /api/v1/ingest/compliance` (`bundle-manifest.json` v1)
-  - `POST /api/v1/tokens/{token_id}/revoke`, `GET /api/v1/dashboard/*`, `GET /api/v1/exports/*` (Wave 5 adds `30d|90d|180d` trend endpoints)
+- REST API v1 (`docs/schemas/openapi-v1.json`, `v1.2.0`):
+  - `POST /api/v1/repositories/{repo_id}/cosign-key` (PEM public key only; rejects `PRIVATE KEY` with `422` `SEC-06`)
+  - `POST /api/v1/ingest/attestation`, `/ingest/compliance-manifest`, `/ingest/fleet-lock` (optional detached `X-QA11X-Cosign-Bundle` / `cosign_bundle` verified server-side in pure Python `cryptography`)
+  - `POST /api/v1/ingest/sarif` (SARIF 2.1.0, `R6`, `partialFingerprints` dedup + `resolved_at` MTTR, zero snippets), `/ingest/metadata` (`.qa-11x.json` v3), `/ingest/ci-gate` (`ci_gate_result.json` `1.0.0` + optional `mutation_msi_pct`/`mutation_mode`)
+  - `GET /api/v1/trends/{summary,sarif-mttr,coverage-msi,fleet-drift}?window=30d|90d|180d[&repo_id=...]` (PG17 `FORCE RLS`, zero source code)
+  - `POST /api/v1/tokens/{token_id}/revoke`, `GET /api/v1/dashboard/summary`, `GET /api/v1/exports/compliance`, `GET /api/v1/audit-log/{verify-chain,checkpoint}`
 
 ## Offline QA, Migrations & Labs (Rule Zero Docker)
 - `make qa-all` — Backend Ruff/mypy/Bandit/Pytest (`>= 95%`), Frontend ESLint/TS/Vitest (`>= 95%`), Karate BDD, Playwright+Axe WCAG 2.1 AA.

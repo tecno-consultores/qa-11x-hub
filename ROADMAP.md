@@ -13,13 +13,13 @@
 > **LIVING ROADMAP POLICY (Pattern A — Standard QA-11X):**
 > 1. This file tracks **only active (`🚧 In Progress`) and planned (`⏳ Pending`) milestones** so maintainers and AI agents always see current priorities without historical token bloat.
 > 2. Once a milestone reaches `100%`, summarize deliverables under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) (and its mirror `CHANGELOG.es.md`) and graduate it out of `ROADMAP.md` / `ROADMAP.es.md`.
-> 3. **Delivered History (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` Milestone 3 Contract Freeze & WORM Checkpoint):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), [`SECURITY.md`](SECURITY.md), and `git log`.
+> 3. **Delivered History (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` Contract Freeze & WORM Checkpoint, `v1.2.0` Wave 5 Trends, Mutation Ingestion & Pure-Python Cosign):** Permanently preserved in [`CHANGELOG.md`](CHANGELOG.md), [`TESTING.md`](TESTING.md), [`SECURITY.md`](SECURITY.md), and `git log`.
 
 ---
 
 ## 📊 Active & Planned Milestones
 
-> _No active or planned milestones are currently queued (`v1.0.0` Milestone 3 graduated; see [`CHANGELOG.md`](CHANGELOG.md) and [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) for ecosystem status)._
+> _No active or planned milestones are currently queued (`v1.2.0` Wave 5 graduated; see [`CHANGELOG.md`](CHANGELOG.md) and [`tecno-consultores/qa-11x-ecosystem`](https://github.com/tecno-consultores/qa-11x-ecosystem) for ecosystem status)._
 
 ---
 
@@ -29,7 +29,7 @@
 
 - Embedded inside `tests/lab/{fixtures/{virgin,nominal,degraded},mutants,verify_lab.py,verify_lab_live.py}` — **zero separate `-lab` repository**.
 - **`make qa-lab` (`< 60s`, default offline):** executes `verify_lab.py` in digest-pinned non-root `sinfallas/base-python-uv:3.15@sha256:...` with `--rm --restart=no --network none --cap-drop=ALL --security-opt=no-new-privileges:true --read-only` and `QA_MAX_CONCURRENT_CONTAINERS=1`, mounting the repository `:ro` into `/workspace` and copying fixtures into `/tmp` with Zero-Footprint verification. Covers domain validators (`attestation.py`, `sarif.py`, `fleet_lock.py`, `governance.py`), `hub-ingest.sh --dry-run`, and `publicar-docker-hub.sh --dry-run`.
-- **`make qa-lab-live` (separated opt-in profile):** boots isolated Compose (`internal: true`, `QA_OFFLINE=1`) to run live PG17 `FORCE RLS` (`NOBYPASSRLS`) on all 10 tables, WORM immutability, KeyDB atomic idempotency/rate-limiting (`429`), owner token revocation (`401`), `/metrics` isolation, and HTTP ingestion tests.
+- **`make qa-lab-live` (separated opt-in profile):** boots isolated Compose (`internal: true`, `QA_OFFLINE=1`) to run live PG17 `FORCE RLS` (`NOBYPASSRLS`) on all 11 tables, WORM immutability, KeyDB atomic idempotency/rate-limiting (`429`), owner token revocation (`401`), `/metrics` isolation, and HTTP ingestion tests.
 
 ### Trimodal Fixtures
 
@@ -57,7 +57,7 @@
 
 ### Produced Contracts
 
-- **HTTP REST API (`/api/v1/*`):** `/health`, `/api/v1/repositories` (`GET`/`POST`, `/{id}`, `/{id}/hmac-key`), `/api/v1/ingest/{attestation,sarif,fleet-lock,metadata,compliance-manifest,ci-gate}`, `/api/v1/dashboard/summary`, `/api/v1/exports/compliance?format=json|csv`, `/api/v1/audit-log` (+ `/verify-chain`, `/checkpoint` in `v1.0.0`), and `/api/v1/tokens/{token_id}/revoke`.
+- **HTTP REST API (`/api/v1/*`):** `/health`, `/api/v1/repositories` (`GET`/`POST`, `/{id}`, `/{id}/hmac-key`, `/{id}/cosign-key`), `/api/v1/ingest/{attestation,sarif,fleet-lock,metadata,compliance-manifest,ci-gate}` (with optional detached `X-QA11X-Cosign-Bundle`), `/api/v1/dashboard/summary`, `/api/v1/trends/{summary,sarif-mttr,coverage-msi,fleet-drift}?window=30d|90d|180d`, `/api/v1/exports/compliance?format=json|csv`, `/api/v1/audit-log` (+ `/verify-chain`, `/checkpoint`), and `/api/v1/tokens/{token_id}/revoke`.
 - **Rule Zero CLI (`scripts/hub-ingest.sh` & `scripts/publicar-docker-hub.sh`):** executable (`100755`, `QA-GIT-MODE-01`) wrappers for deterministic offline-capable ingestion and strictly local multi-arch Docker Hub publication (`QA-GIT-GATE-01`).
 
 ### Compatibility & Non-Regression Rules

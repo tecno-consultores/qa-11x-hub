@@ -26,10 +26,12 @@ from qa_hub.api import (
     ingest_governance,
     repositories,
     tokens,
+    trends,
 )
 from qa_hub.api.deps import get_auth_context
 from qa_hub.config import Settings, get_settings, validate_production_secrets
 from qa_hub.db.session import create_engine_and_sessionmaker
+from qa_hub.domain.cosign import CosignKeyValidationError, CosignVerificationError
 from qa_hub.domain.fleet_lock import FleetLockValidationError
 from qa_hub.domain.governance import GovernancePayloadError
 from qa_hub.domain.sarif import SarifValidationError
@@ -65,6 +67,7 @@ _EXCEPTION_STATUS_TABLE: tuple[tuple[type[Exception], int], ...] = (
     (IdempotencyConflictError, 409),
     (DuplicateResourceError, 409),
     (DuplicateJsonKeyError, 422),
+    (CosignKeyValidationError, 422),
     (GovernancePayloadError, 422),
     (SarifValidationError, 422),
     (FleetLockValidationError, 422),
@@ -120,6 +123,12 @@ def _handle_attestation_rejected(_request: Request, exc: Exception) -> JSONRespo
     return _error_json(422, str(exc))
 
 
+def _handle_cosign_rejected(_request: Request, exc: Exception) -> JSONResponse:
+    if isinstance(exc, CosignVerificationError):
+        return _error_json(422, exc.reason, {"cosign_status": exc.status.value})
+    return _error_json(422, str(exc))
+
+
 def _handle_rate_limited(_request: Request, exc: Exception) -> JSONResponse:
     retry_after = exc.retry_after if isinstance(exc, RateLimitExceededError) else 60
     return _error_json(429, str(exc), headers={"Retry-After": str(retry_after)})
@@ -142,6 +151,7 @@ def _register_exception_handlers(app_instance: FastAPI, settings: Settings) -> N
     app_instance.add_exception_handler(
         AttestationRejectedError, _handle_attestation_rejected
     )
+    app_instance.add_exception_handler(CosignVerificationError, _handle_cosign_rejected)
     app_instance.add_exception_handler(RateLimitExceededError, _handle_rate_limited)
     app_instance.add_exception_handler(
         RequestValidationError, _make_validation_handler(settings.is_production)
@@ -239,6 +249,7 @@ def create_app(overrides: AppOverrides | None = None) -> FastAPI:
     application.include_router(ingest_governance.router)
     application.include_router(tokens.router)
     application.include_router(dashboard.router)
+    application.include_router(trends.router)
     application.include_router(audit.router)
     _register_protected_metrics(application)
     return application

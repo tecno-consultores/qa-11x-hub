@@ -32,6 +32,7 @@ _RLS_TABLES = (
     "sarif_findings",
     "compliance_manifests",
     "ci_gate_runs",
+    "fleet_snapshots",
     "idempotency_records",
     "audit_log_worm",
 )
@@ -622,10 +623,49 @@ async def test_multitenant_rls_worm_hmac_and_idempotency_end_to_end() -> None:
                             "lang": "en",
                             "verdict": "PASS",
                             "exit_code": 0,
+                            "mutation_msi_pct": 89.5,
+                            "mutation_mode": "incremental",
                         },
                     },
                 )
                 assert r_ci.status_code == 201
+                assert r_ci.json()["mutation_msi_pct"] == 89.5
+                assert r_ci.json()["mutation_mode"] == "incremental"
+
+                # REQ-004 live PG17 RLS isolation on /api/v1/trends/*
+                r_tr = await client.get(
+                    f"/api/v1/trends/summary?window=30d&repo_id={repo_a_id}",
+                    headers={"Authorization": f"Bearer {tok_a['auditor']}"},
+                )
+                assert r_tr.status_code == 200
+                assert r_tr.json()["latest_mutation_msi_pct"] == 89.5
+
+                r_tr_cross = await client.get(
+                    f"/api/v1/trends/summary?window=30d&repo_id={repo_a_id}",
+                    headers={"Authorization": f"Bearer {tok_b['auditor']}"},
+                )
+                assert r_tr_cross.status_code == 404
+
+                r_tr_msi = await client.get(
+                    "/api/v1/trends/coverage-msi?window=30d",
+                    headers={"Authorization": f"Bearer {tok_a['auditor']}"},
+                )
+                assert r_tr_msi.status_code == 200
+                assert len(r_tr_msi.json()["points"]) >= 1
+
+                r_tr_drift = await client.get(
+                    "/api/v1/trends/fleet-drift?window=30d",
+                    headers={"Authorization": f"Bearer {tok_a['auditor']}"},
+                )
+                assert r_tr_drift.status_code == 200
+                assert len(r_tr_drift.json()["points"]) >= 1
+
+                r_tr_mttr = await client.get(
+                    "/api/v1/trends/sarif-mttr?window=30d",
+                    headers={"Authorization": f"Bearer {tok_a['auditor']}"},
+                )
+                assert r_tr_mttr.status_code == 200
+
                 assert (await client.get("/metrics")).status_code == 401
                 assert (
                     await client.get(

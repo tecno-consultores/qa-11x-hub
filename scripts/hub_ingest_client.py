@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 _FORBIDDEN_SNIPPET_KEYS = frozenset({"snippet", "contextRegion", "contents", "rendered"})
+_COSIGN_CAPABLE_KEYS = frozenset({"attestation", "fleet_lock", "manifest"})
 
 
 class DuplicateJsonKeyError(ValueError):
@@ -108,8 +110,10 @@ def _post_artifact(
     body: dict[str, Any],
     *,
     stripped_snippets: bool = False,
+    cosign_header_b64: str | None = None,
 ) -> dict[str, Any]:
-    idem_key = _deterministic_idempotency_key(str(body["repo_slug"]), endpoint, body)
+    idem_body = {**body, "_cosign_header": cosign_header_b64} if cosign_header_b64 else body
+    idem_key = _deterministic_idempotency_key(str(body["repo_slug"]), endpoint, idem_body)
     target_url = f"{opts.hub_url.rstrip('/')}{endpoint}"
     if opts.dry_run:
         res: dict[str, Any] = {
@@ -119,19 +123,24 @@ def _post_artifact(
         }
         if stripped_snippets:
             res["stripped_snippets"] = True
+        if cosign_header_b64:
+            res["cosign_bundle_attached"] = True
         return res
 
     data = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    headers = {
+        "Authorization": f"Bearer {opts.token}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Idempotency-Key": idem_key,
+    }
+    if cosign_header_b64:
+        headers["X-QA11X-Cosign-Bundle"] = cosign_header_b64
     req = urllib.request.Request(
         target_url,
         data=data,
         method="POST",
-        headers={
-            "Authorization": f"Bearer {opts.token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "Idempotency-Key": idem_key,
-        },
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(  # noqa: S310
@@ -163,6 +172,11 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--compliance-manifest", default="", help="Path to bundle-manifest.json")
     parser.add_argument("--ci-gate", default="", help="Path to ci_gate_result.json")
     parser.add_argument(
+        "--cosign-bundle",
+        default="",
+        help="Optional detached .cosign.bundle sidecar sent via X-QA11X-Cosign-Bundle",
+    )
+    parser.add_argument(
         "--strip-snippets",
         action="store_true",
         help="Strip SARIF snippet/contextRegion/contents/rendered before POST (SEC-06)",
@@ -189,15 +203,33 @@ def _select_artifacts(args: argparse.Namespace) -> list[tuple[str, str, str]]:
     return [(path, ep, key) for path, ep, key in candidates if path]
 
 
+def _load_cosign_header(bundle_path: str) -> str | None:
+    if not bundle_path:
+        return None
+    bundle_doc = _load_strict_json_file(bundle_path)
+    canonical = json.dumps(
+        bundle_doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return base64.b64encode(canonical).decode("ascii")
+
+
 def _build_payload(
-    args: argparse.Namespace, path_str: str, field_key: str
+    args: argparse.Namespace,
+    path_str: str,
+    field_key: str,
+    attach_cosign: bool = False,
 ) -> tuple[dict[str, Any], bool]:
-    doc = _load_strict_json_file(path_str)
+    raw_bytes = Path(path_str).read_bytes()
+    doc = json.loads(raw_bytes.decode("utf-8"), object_pairs_hook=_reject_duplicate_keys)
+    if not isinstance(doc, dict):
+        raise ValueError(f"Expected JSON object in '{path_str}'")
     stripped = False
     if field_key == "sarif" and args.strip_snippets:
         doc = strip_sarif_snippets(doc)
         stripped = True
     payload: dict[str, Any] = {"repo_slug": args.repo_slug, field_key: doc}
+    if attach_cosign and field_key in _COSIGN_CAPABLE_KEYS:
+        payload["cosign_payload_b64"] = base64.b64encode(raw_bytes).decode("ascii")
     if field_key == "metadata" and args.qa11x_version:
         payload["qa11x_version"] = args.qa11x_version
     return payload, stripped
@@ -217,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     ssl_ctx = _build_ssl_context(args.ca_bundle)
+    cosign_header = _load_cosign_header(args.cosign_bundle)
     token = "dry-run-placeholder" if args.dry_run else _load_token(args.token_file or None)
     opts = PostOptions(
         hub_url=args.hub_url,
@@ -226,9 +259,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     results = []
     for path_str, endpoint, field_key in selected:
-        payload, stripped = _build_payload(args, path_str, field_key)
+        use_cosign = bool(cosign_header and field_key in _COSIGN_CAPABLE_KEYS)
+        payload, stripped = _build_payload(
+            args, path_str, field_key, attach_cosign=use_cosign
+        )
         results.append(
-            _post_artifact(opts, endpoint, payload, stripped_snippets=stripped)
+            _post_artifact(
+                opts,
+                endpoint,
+                payload,
+                stripped_snippets=stripped,
+                cosign_header_b64=cosign_header if use_cosign else None,
+            )
         )
     print(json.dumps({"repo_slug": args.repo_slug, "results": results}, indent=2))
     return 0

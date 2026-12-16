@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import type { RepositorySummary } from '@/types/hub';
 import {
   formatPct,
+  getCosignBadge,
   getDriftBadge,
   getRiskBadge,
   getSignatureBadge,
@@ -120,10 +121,19 @@ const filteredRepos = computed(() => props.repositories.filter(matchesRow));
               </span>
             </td>
             <td>
-              <span :class="getSignatureBadge(repo.latest_signature_status).cssClass">
-                {{ getSignatureBadge(repo.latest_signature_status).glyph }}
-                {{ getSignatureBadge(repo.latest_signature_status).label }}
-              </span>
+              <div class="badge-row">
+                <span :class="getSignatureBadge(repo.latest_signature_status).cssClass">
+                  {{ getSignatureBadge(repo.latest_signature_status).glyph }}
+                  {{ getSignatureBadge(repo.latest_signature_status).label }}
+                </span>
+                <span
+                  v-if="repo.latest_cosign_status === 'VERIFIED_COSIGN'"
+                  :class="getCosignBadge(repo.latest_cosign_status).cssClass"
+                >
+                  {{ getCosignBadge(repo.latest_cosign_status).glyph }}
+                  {{ getCosignBadge(repo.latest_cosign_status).label }}
+                </span>
+              </div>
             </td>
             <td>
               <span :class="getRiskBadge(repo.latest_risk_level).cssClass">

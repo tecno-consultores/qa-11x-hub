@@ -10,6 +10,30 @@
             "title": "Attestation",
             "type": "object"
           },
+          "cosign_bundle": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle"
+          },
+          "cosign_payload_b64": {
+            "anyOf": [
+              {
+                "maxLength": 131072,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Payload B64"
+          },
           "repo_slug": {
             "maxLength": 180,
             "minLength": 3,
@@ -38,6 +62,22 @@
               }
             ],
             "title": "Branch Coverage Pct"
+          },
+          "cosign_bundle_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle Sha256"
+          },
+          "cosign_status": {
+            "default": "UNSIGNED",
+            "title": "Cosign Status",
+            "type": "string"
           },
           "git_head_sha": {
             "title": "Git Head Sha",
@@ -126,6 +166,28 @@
           "breaker_blocked": {
             "title": "Breaker Blocked",
             "type": "boolean"
+          },
+          "cosign_bundle_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle Sha256"
+          },
+          "cosign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Status"
           },
           "generated_at_utc": {
             "format": "date-time",
@@ -391,6 +453,28 @@
             "title": "Id",
             "type": "string"
           },
+          "mutation_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mutation Mode"
+          },
+          "mutation_msi_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mutation Msi Pct"
+          },
           "provider": {
             "title": "Provider",
             "type": "string"
@@ -461,6 +545,28 @@
             "title": "Ingested At Utc",
             "type": "string"
           },
+          "mutation_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mutation Mode"
+          },
+          "mutation_msi_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mutation Msi Pct"
+          },
           "provider": {
             "title": "Provider",
             "type": "string"
@@ -509,6 +615,28 @@
             "title": "Bundle Version",
             "type": "string"
           },
+          "cosign_bundle_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle Sha256"
+          },
+          "cosign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Status"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -552,6 +680,30 @@
         "additionalProperties": false,
         "description": "Metadata-only bundle-manifest.json (schema_version 1) ingestion request.",
         "properties": {
+          "cosign_bundle": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle"
+          },
+          "cosign_payload_b64": {
+            "anyOf": [
+              {
+                "maxLength": 131072,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Payload B64"
+          },
           "manifest": {
             "additionalProperties": true,
             "title": "Manifest",
@@ -577,6 +729,22 @@
         "properties": {
           "bundle_version": {
             "title": "Bundle Version",
+            "type": "string"
+          },
+          "cosign_bundle_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle Sha256"
+          },
+          "cosign_status": {
+            "default": "UNSIGNED",
+            "title": "Cosign Status",
             "type": "string"
           },
           "files_count": {
@@ -637,6 +805,168 @@
         "title": "ComplianceManifestIngestOut",
         "type": "object"
       },
+      "CosignKeyUpdateIn": {
+        "additionalProperties": false,
+        "description": "Payload to register or rotate a repository's Cosign PEM public key (SEC-06).",
+        "properties": {
+          "cosign_public_key_pem": {
+            "maxLength": 4096,
+            "minLength": 32,
+            "title": "Cosign Public Key Pem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cosign_public_key_pem"
+        ],
+        "title": "CosignKeyUpdateIn",
+        "type": "object"
+      },
+      "CosignKeyUpdateOut": {
+        "additionalProperties": false,
+        "description": "Confirmation after Cosign public key registration (public fingerprint only).",
+        "properties": {
+          "cosign_configured": {
+            "title": "Cosign Configured",
+            "type": "boolean"
+          },
+          "public_key_sha256": {
+            "title": "Public Key Sha256",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "updated_at_utc": {
+            "format": "date-time",
+            "title": "Updated At Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "slug",
+          "cosign_configured",
+          "public_key_sha256",
+          "updated_at_utc"
+        ],
+        "title": "CosignKeyUpdateOut",
+        "type": "object"
+      },
+      "CoverageMsiPointOut": {
+        "additionalProperties": false,
+        "description": "Single UTC daily bucket of line/branch coverage and mutation MSI.",
+        "properties": {
+          "branch_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Coverage Pct"
+          },
+          "bucket_date": {
+            "title": "Bucket Date",
+            "type": "string"
+          },
+          "line_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Coverage Pct"
+          },
+          "mutation_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mutation Mode"
+          },
+          "mutation_msi_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mutation Msi Pct"
+          },
+          "samples_count": {
+            "default": 0,
+            "title": "Samples Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket_date"
+        ],
+        "title": "CoverageMsiPointOut",
+        "type": "object"
+      },
+      "CoverageMsiTrendOut": {
+        "additionalProperties": false,
+        "description": "Coverage and mutation MSI time-series across attestations and CI gate runs.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageMsiPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "repo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Id"
+          },
+          "window": {
+            "enum": [
+              "30d",
+              "90d",
+              "180d"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "days"
+        ],
+        "title": "CoverageMsiTrendOut",
+        "type": "object"
+      },
       "DashboardSummaryOut": {
         "additionalProperties": false,
         "description": "Consolidated executive posture KPIs for the authenticated tenant.",
@@ -688,6 +1018,11 @@
             "title": "Total Repositories",
             "type": "integer"
           },
+          "verified_cosign_count": {
+            "default": 0,
+            "title": "Verified Cosign Count",
+            "type": "integer"
+          },
           "verified_hmac_count": {
             "title": "Verified Hmac Count",
             "type": "integer"
@@ -721,6 +1056,90 @@
         "title": "DashboardSummaryOut",
         "type": "object"
       },
+      "FleetDriftPointOut": {
+        "additionalProperties": false,
+        "description": "Single UTC daily bucket of fleet container drift and Cosign signatures.",
+        "properties": {
+          "bucket_date": {
+            "title": "Bucket Date",
+            "type": "string"
+          },
+          "cosign_verified_count": {
+            "default": 0,
+            "title": "Cosign Verified Count",
+            "type": "integer"
+          },
+          "fleet_drift_count": {
+            "title": "Fleet Drift Count",
+            "type": "integer"
+          },
+          "snapshots_count": {
+            "default": 0,
+            "title": "Snapshots Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket_date",
+          "fleet_drift_count"
+        ],
+        "title": "FleetDriftPointOut",
+        "type": "object"
+      },
+      "FleetDriftTrendOut": {
+        "additionalProperties": false,
+        "description": "Fleet drift time-series from tenant-scoped fleet_snapshots.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "latest_drift_count": {
+            "default": 0,
+            "title": "Latest Drift Count",
+            "type": "integer"
+          },
+          "max_drift_count": {
+            "default": 0,
+            "title": "Max Drift Count",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FleetDriftPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "repo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Id"
+          },
+          "window": {
+            "enum": [
+              "30d",
+              "90d",
+              "180d"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "days"
+        ],
+        "title": "FleetDriftTrendOut",
+        "type": "object"
+      },
       "FleetLockIngestIn": {
         "additionalProperties": false,
         "description": "Fleet lockfile ingestion request from qa-11x-fleet-sync.",
@@ -738,6 +1157,30 @@
               }
             ],
             "title": "Baseline Digests"
+          },
+          "cosign_bundle": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle"
+          },
+          "cosign_payload_b64": {
+            "anyOf": [
+              {
+                "maxLength": 131072,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Payload B64"
           },
           "fleet_lock": {
             "additionalProperties": true,
@@ -772,6 +1215,22 @@
               }
             ],
             "title": "Certified At"
+          },
+          "cosign_bundle_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Bundle Sha256"
+          },
+          "cosign_status": {
+            "default": "UNSIGNED",
+            "title": "Cosign Status",
+            "type": "string"
           },
           "deprecated_format": {
             "default": false,
@@ -1010,6 +1469,18 @@
         "additionalProperties": false,
         "description": "Payload to register a repository under the authenticated tenant.",
         "properties": {
+          "cosign_public_key_pem": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cosign Public Key Pem"
+          },
           "declared_tier": {
             "default": "standard",
             "enum": [
@@ -1115,6 +1586,11 @@
         "additionalProperties": false,
         "description": "Consolidated repository row backed by v_tenant_repository_posture.",
         "properties": {
+          "cosign_configured": {
+            "default": false,
+            "title": "Cosign Configured",
+            "type": "boolean"
+          },
           "declared_tier": {
             "title": "Declared Tier",
             "type": "string"
@@ -1222,6 +1698,17 @@
             ],
             "title": "Latest Compliance At"
           },
+          "latest_compliance_cosign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Compliance Cosign Status"
+          },
           "latest_compliance_sha256": {
             "anyOf": [
               {
@@ -1244,6 +1731,17 @@
             ],
             "title": "Latest Compliance Verdict"
           },
+          "latest_cosign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Cosign Status"
+          },
           "latest_git_head_sha": {
             "anyOf": [
               {
@@ -1265,6 +1763,28 @@
               }
             ],
             "title": "Latest Line Coverage Pct"
+          },
+          "latest_mutation_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Mutation Mode"
+          },
+          "latest_mutation_msi_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Mutation Msi Pct"
           },
           "latest_risk_level": {
             "anyOf": [
@@ -1533,6 +2053,124 @@
         "title": "SarifIngestOut",
         "type": "object"
       },
+      "SarifMttrPointOut": {
+        "additionalProperties": false,
+        "description": "Single UTC daily bucket of SARIF finding resolution MTTR.",
+        "properties": {
+          "bucket_date": {
+            "title": "Bucket Date",
+            "type": "string"
+          },
+          "mean_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Hours"
+          },
+          "median_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Hours"
+          },
+          "resolved_count": {
+            "title": "Resolved Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket_date",
+          "resolved_count"
+        ],
+        "title": "SarifMttrPointOut",
+        "type": "object"
+      },
+      "SarifMttrTrendOut": {
+        "additionalProperties": false,
+        "description": "SARIF MTTR time-series grouped by partialFingerprints first-seen -> resolved.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "mean_resolution_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Resolution Hours"
+          },
+          "median_resolution_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Resolution Hours"
+          },
+          "open_total": {
+            "default": 0,
+            "title": "Open Total",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SarifMttrPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "repo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Id"
+          },
+          "resolved_total": {
+            "default": 0,
+            "title": "Resolved Total",
+            "type": "integer"
+          },
+          "window": {
+            "enum": [
+              "30d",
+              "90d",
+              "180d"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "days"
+        ],
+        "title": "SarifMttrTrendOut",
+        "type": "object"
+      },
       "SuppressionAgingItemOut": {
         "additionalProperties": false,
         "description": "Zero-source active qa-11x-ignore suppression age record.",
@@ -1674,6 +2312,133 @@
         "title": "TokenRevokeOut",
         "type": "object"
       },
+      "TrendsSummaryOut": {
+        "additionalProperties": false,
+        "description": "Consolidated time-window trend summary (MTTR, coverage/MSI, drift, Cosign).",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "generated_at_utc": {
+            "format": "date-time",
+            "title": "Generated At Utc",
+            "type": "string"
+          },
+          "latest_branch_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Branch Coverage Pct"
+          },
+          "latest_fleet_drift_count": {
+            "default": 0,
+            "title": "Latest Fleet Drift Count",
+            "type": "integer"
+          },
+          "latest_line_coverage_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Line Coverage Pct"
+          },
+          "latest_mutation_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Mutation Mode"
+          },
+          "latest_mutation_msi_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Mutation Msi Pct"
+          },
+          "repo_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Id"
+          },
+          "sarif_mttr_mean_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sarif Mttr Mean Hours"
+          },
+          "sarif_mttr_median_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sarif Mttr Median Hours"
+          },
+          "sarif_open_count": {
+            "default": 0,
+            "title": "Sarif Open Count",
+            "type": "integer"
+          },
+          "sarif_resolved_count": {
+            "default": 0,
+            "title": "Sarif Resolved Count",
+            "type": "integer"
+          },
+          "verification_counts": {
+            "$ref": "#/components/schemas/VerificationCountsOut"
+          },
+          "window": {
+            "enum": [
+              "30d",
+              "90d",
+              "180d"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "days",
+          "generated_at_utc"
+        ],
+        "title": "TrendsSummaryOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1713,12 +2478,40 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VerificationCountsOut": {
+        "additionalProperties": false,
+        "description": "Cryptographic verification distribution across ingested attestations.",
+        "properties": {
+          "unsigned_cosign": {
+            "default": 0,
+            "title": "Unsigned Cosign",
+            "type": "integer"
+          },
+          "verified_cosign": {
+            "default": 0,
+            "title": "Verified Cosign",
+            "type": "integer"
+          },
+          "verified_hmac": {
+            "default": 0,
+            "title": "Verified Hmac",
+            "type": "integer"
+          },
+          "verified_sha256_only": {
+            "default": 0,
+            "title": "Verified Sha256 Only",
+            "type": "integer"
+          }
+        },
+        "title": "VerificationCountsOut",
+        "type": "object"
       }
     }
   },
   "info": {
     "title": "QA-11X Hub API",
-    "version": "1.0.0"
+    "version": "1.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2018,6 +2811,22 @@
         "parameters": [
           {
             "in": "header",
+            "name": "X-QA11X-Cosign-Bundle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qa11X-Cosign-Bundle"
+            }
+          },
+          {
+            "in": "header",
             "name": "authorization",
             "required": false,
             "schema": {
@@ -2170,6 +2979,22 @@
         "parameters": [
           {
             "in": "header",
+            "name": "X-QA11X-Cosign-Bundle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qa11X-Cosign-Bundle"
+            }
+          },
+          {
+            "in": "header",
             "name": "authorization",
             "required": false,
             "schema": {
@@ -2244,6 +3069,22 @@
         "description": "Register fleet.lock.json and recalculate repository container drift.",
         "operationId": "post_ingest_fleet_lock_api_v1_ingest_fleet_lock_post",
         "parameters": [
+          {
+            "in": "header",
+            "name": "X-QA11X-Cosign-Bundle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qa11X-Cosign-Bundle"
+            }
+          },
           {
             "in": "header",
             "name": "authorization",
@@ -2726,6 +3567,92 @@
         ]
       }
     },
+    "/api/v1/repositories/{repo_id}/cosign-key": {
+      "post": {
+        "description": "Register or rotate a repository's Cosign PEM public key (rejects private keys).",
+        "operationId": "post_update_cosign_key_api_v1_repositories__repo_id__cosign_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CosignKeyUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CosignKeyUpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Update Cosign Key",
+        "tags": [
+          "repositories"
+        ]
+      }
+    },
     "/api/v1/repositories/{repo_id}/hmac-key": {
       "post": {
         "description": "Set or rotate a repository's Vault-encrypted HMAC signing key.",
@@ -2905,6 +3832,334 @@
         ]
       }
     },
+    "/api/v1/trends/coverage-msi": {
+      "get": {
+        "description": "Return daily line/branch coverage and mutation MSI series.",
+        "operationId": "get_coverage_msi_route_api_v1_trends_coverage_msi_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "enum": [
+                "30d",
+                "90d",
+                "180d"
+              ],
+              "title": "Window",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageMsiTrendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Coverage Msi Route",
+        "tags": [
+          "trends"
+        ]
+      }
+    },
+    "/api/v1/trends/fleet-drift": {
+      "get": {
+        "description": "Return historical fleet_drift_count and Cosign verification series.",
+        "operationId": "get_fleet_drift_route_api_v1_trends_fleet_drift_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "enum": [
+                "30d",
+                "90d",
+                "180d"
+              ],
+              "title": "Window",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetDriftTrendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fleet Drift Route",
+        "tags": [
+          "trends"
+        ]
+      }
+    },
+    "/api/v1/trends/sarif-mttr": {
+      "get": {
+        "description": "Return daily SARIF MTTR resolution hours grouped by partialFingerprints.",
+        "operationId": "get_sarif_mttr_route_api_v1_trends_sarif_mttr_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "enum": [
+                "30d",
+                "90d",
+                "180d"
+              ],
+              "title": "Window",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SarifMttrTrendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sarif Mttr Route",
+        "tags": [
+          "trends"
+        ]
+      }
+    },
+    "/api/v1/trends/summary": {
+      "get": {
+        "description": "Return consolidated tenant/repository trend summary across 30d, 90d, or 180d.",
+        "operationId": "get_trends_summary_route_api_v1_trends_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "30d",
+              "enum": [
+                "30d",
+                "90d",
+                "180d"
+              ],
+              "title": "Window",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendsSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trends Summary Route",
+        "tags": [
+          "trends"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "description": "Verify PostgreSQL 17 and KeyDB liveness without requiring authentication.",
@@ -2930,6 +4185,6 @@
   },
   "x-qa-11x-contract-freeze": {
     "deprecation_policy": "1-minor-additive-only",
-    "version": "1.0.0"
+    "version": "1.2.0"
   }
 }

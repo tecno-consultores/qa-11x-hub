@@ -28,7 +28,12 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from qa_hub.db.base import Base
-from qa_hub.db.governance_models import CiGateRun, ComplianceManifest, SarifFinding
+from qa_hub.db.governance_models import (
+    CiGateRun,
+    ComplianceManifest,
+    FleetSnapshot,
+    SarifFinding,
+)
 
 __all__ = [
     "ApiToken",
@@ -37,6 +42,7 @@ __all__ = [
     "Base",
     "CiGateRun",
     "ComplianceManifest",
+    "FleetSnapshot",
     "IdempotencyRecord",
     "Repository",
     "SarifFinding",
@@ -110,6 +116,7 @@ class Repository(Base):
     hmac_key_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     hmac_key_nonce: Mapped[str | None] = mapped_column(String(64), nullable=True)
     hmac_key_kid: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cosign_public_key_pem: Mapped[str | None] = mapped_column(Text, nullable=True)
     fleet_lock_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     fleet_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     fleet_drift_count: Mapped[int] = mapped_column(
@@ -166,6 +173,8 @@ class Attestation(Base):
     manifest_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     attestation_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     hmac_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cosign_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cosign_bundle_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     verdict: Mapped[str] = mapped_column(String(32), nullable=False)
     risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
     release_gate_decision: Mapped[str] = mapped_column(String(32), nullable=False)

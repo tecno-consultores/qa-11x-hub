@@ -29,6 +29,12 @@ const SIGNATURE_BADGES: ReadonlyMap<string, BadgeDescriptor> = new Map([
   ['SIGNATURE_MISMATCH', { label: 'MISMATCH', glyph: '✕', cssClass: CSS_DANGER }],
 ]);
 
+const COSIGN_BADGES: ReadonlyMap<string, BadgeDescriptor> = new Map([
+  ['VERIFIED_COSIGN', { label: 'COSIGN VERIFIED', glyph: '●', cssClass: CSS_PASS }],
+  ['INVALID_COSIGN', { label: 'COSIGN INVALID', glyph: '✕', cssClass: CSS_DANGER }],
+  ['UNSIGNED', { label: 'UNSIGNED', glyph: '○', cssClass: 'badge' }],
+]);
+
 const RISK_BADGES: ReadonlyMap<string, BadgeDescriptor> = new Map([
   ['BAJO', { label: 'BAJO', glyph: '●', cssClass: CSS_PASS }],
   ['MEDIO', { label: 'MEDIO', glyph: '▲', cssClass: CSS_WARN }],
@@ -60,6 +66,13 @@ export function getSignatureBadge(status: string | null): BadgeDescriptor {
     return PENDING_BADGE;
   }
   return SIGNATURE_BADGES.get(status) ?? PENDING_BADGE;
+}
+
+export function getCosignBadge(status: string | null | undefined): BadgeDescriptor {
+  if (!status) {
+    return { label: 'UNSIGNED', glyph: '○', cssClass: 'badge' };
+  }
+  return COSIGN_BADGES.get(status) ?? { label: 'UNSIGNED', glyph: '○', cssClass: 'badge' };
 }
 
 export function getRiskBadge(risk: string | null): BadgeDescriptor {
