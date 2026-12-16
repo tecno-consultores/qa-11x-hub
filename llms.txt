@@ -1,0 +1,26 @@
+# qa-11x-hub (AI Agent Reference)
+
+> Self-hosted multi-tenant DevSecOps governance & cryptographic attestation portal for QA-11X (`MIT`, `tier: enterprise`, FastAPI + PostgreSQL 17 `FORCE RLS` + WORM + KeyDB + Vue 3). Zero source-code upload (`SEC-06`).
+
+## Primary CLI & API Surface
+- Ingestion wrapper (`./scripts/hub-ingest.sh`, `100755`, Rule Zero Docker):
+  - Flags: `--hub-url <url>`, `--repo-slug <org/repo>`, `--attestation <path>`, `--sarif <path>`, `--ci-gate <path>`, `--metadata <path>`, `--fleet-lock <path>`, `--compliance-manifest <path>`, `--strip-snippets`, `--ca-bundle <pem>`, `--json`, `--help`.
+  - Enforces deterministic `Idempotency-Key` headers, duplicate JSON key rejection, and zero source-snippet emission.
+  - Exit codes: `0` PASS, `1` HTTP/verification failure, `2` CLI/`SEC-PATH-01` error.
+- REST API v1 (`contracts/openapi-v1.json`):
+  - `POST /api/v1/ingest/attestation` (`pr_verdict_attestation.json` v1, canonical `attestation_sha256` + HMAC / Wave 5 Cosign verification)
+  - `POST /api/v1/ingest/sarif` (SARIF 2.1.0, 4-level `R6`, `partialFingerprints` dedup, zero snippets)
+  - `POST /api/v1/ingest/ci-gate` (`ci_gate_result.json` `1.0.0`, `CiGateResultSchema` `extra="forbid"` — Consumer-First `I1`!)
+  - `POST /api/v1/ingest/metadata` (`.qa-11x.json` v3), `POST /api/v1/ingest/fleet-lock` (`fleet.lock.json` `"1.0"`), `POST /api/v1/ingest/compliance` (`bundle-manifest.json` v1)
+  - `POST /api/v1/tokens/{token_id}/revoke`, `GET /api/v1/dashboard/*`, `GET /api/v1/exports/*` (Wave 5 adds `30d|90d|180d` trend endpoints)
+
+## Offline QA, Migrations & Labs (Rule Zero Docker)
+- `make qa-all` — Backend Ruff/mypy/Bandit/Pytest (`>= 95%`), Frontend ESLint/TS/Vitest (`>= 95%`), Karate BDD, Playwright+Axe WCAG 2.1 AA.
+- `make qa-lab` — Embedded offline trimodal lab (`tests/lab/`, `< 60s`, `--network none`, Zero-Footprint).
+- `make qa-lab-live` — Isolated `internal: true` Compose lab (`QA_OFFLINE=1`, real PG17 `FORCE RLS` + WORM + KeyDB).
+- `make publish-docker-dry` — Local multi-arch dry-run only (`sinfallas/qa-11x-hub-{api,web}`; NEVER auto-push).
+
+## Security Invariants & Human Docs
+- Zero source-code storage/upload (`SEC-06`); PG17 `FORCE RLS` + `NOBYPASSRLS` + `after_begin` tenant pinning + `security_invoker` views + WORM SHA-256 hash chain; `0` `v-html`; `ConfigDict(extra="forbid")` on schemas (`I1`).
+- Architecture: `architecture/qa-11x-hub.calm.json`, `contracts/openapi-v1.json`.
+- Human docs: `README.md`, `README.es.md`, `TESTING.md`, `TESTING.es.md`, `ROADMAP.md`, `ROADMAP.es.md`, `AGENTS.md`.
