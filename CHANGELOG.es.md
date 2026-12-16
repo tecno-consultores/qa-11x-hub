@@ -7,6 +7,8 @@ Todos los cambios relevantes de `qa-11x-hub` se documentan en este archivo sigui
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Agregado
 - **Hito 3 Graduado (`v1.0.0`) — Freeze de Contratos v1, Checkpoints WORM Verificables y Certificación del Ecosistema (`SPEC-ECOSYSTEM-WAVE3-STEP12-V100-FREEZE` `REQ-002`):**
   - Añadido endpoint `GET /api/v1/audit-log/checkpoint` aislado por tenant vía PG17 `FORCE RLS` (`AuditCheckpointOut`, `schema_version: "1.0.0"`, `seq_num`, `entry_count`, `latest_hash`, `checkpoint_sha256` canónico y `generated_at_utc`) para verificación offline de auditores, integrado en Vue 3 (`DashboardView.vue` y `apiClient.ts` `fetchWormCheckpoint`, `0` endpoints API huérfanos).
