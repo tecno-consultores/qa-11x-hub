@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import ssl
 import stat
 import sys
@@ -21,6 +22,39 @@ from typing import Any
 
 _FORBIDDEN_SNIPPET_KEYS = frozenset({"snippet", "contextRegion", "contents", "rendered"})
 _COSIGN_CAPABLE_KEYS = frozenset({"attestation", "fleet_lock", "manifest"})
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+DEFAULT_JSON_LIMIT = 20
+
+
+def _strip_ansi_obj(value: Any) -> Any:
+    if isinstance(value, str):
+        return _ANSI_RE.sub("", value)
+    if isinstance(value, dict):
+        return {k: _strip_ansi_obj(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_strip_ansi_obj(item) for item in value]
+    return value
+
+
+def format_compact_output(
+    repo_slug: str,
+    results: list[dict[str, Any]],
+    *,
+    limit: int = DEFAULT_JSON_LIMIT,
+    full: bool = False,
+) -> str:
+    """Format compact, ANSI-free, bounded JSON output (QA-AI-TOKEN-ECON-01)."""
+    truncated = not full and limit > 0 and len(results) > limit
+    payload: dict[str, Any] = {
+        "repo_slug": repo_slug,
+        "count": len(results),
+        "results": results[:limit] if truncated else results,
+    }
+    if truncated:
+        payload["truncated"] = True
+        payload["remaining"] = len(results) - limit
+    cleaned = _strip_ansi_obj(payload)
+    return _ANSI_RE.sub("", json.dumps(cleaned, separators=(",", ":"), ensure_ascii=False))
 
 
 class DuplicateJsonKeyError(ValueError):
@@ -188,6 +222,17 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Validate files and compute deterministic keys without HTTP POST",
     )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=DEFAULT_JSON_LIMIT,
+        help="Max results in JSON stdout (default: 20; 0=unlimited)",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Disable --limit truncation in JSON stdout",
+    )
     return parser.parse_args(argv)
 
 
@@ -272,7 +317,14 @@ def main(argv: list[str] | None = None) -> int:
                 cosign_header_b64=cosign_header if use_cosign else None,
             )
         )
-    print(json.dumps({"repo_slug": args.repo_slug, "results": results}, indent=2))
+    print(
+        format_compact_output(
+            args.repo_slug,
+            results,
+            limit=int(args.limit),
+            full=bool(args.full),
+        )
+    )
     return 0
 
 

@@ -7,6 +7,11 @@ Todos los cambios relevantes de `qa-11x-hub` se documentan en este archivo sigui
 
 ## [Unreleased]
 
+### Agregado
+- **Mandato #5 — Economía Estricta de Tokens para Agentes IA (`QA-AI-TOKEN-ECON-01`, `scripts/hub_ingest_client.py`, `tests/lab/verify_lab.py`):**
+  - Migrada la salida stdout de `hub_ingest_client.py` a JSON compacto minificado libre de ANSI (`PASS <= 2 KB`) con truncamiento acotado de `results` (`--limit` por defecto `20`, opt-in `--full`, `truncated: true`, `remaining: N`, `FAIL <= 8 KB`).
+  - Añadidas aserciones offline `QA-AI-TOKEN-ECON-01` (`PASS <= 2 KB`, `FAIL` masivo `<= 8 KB`, `0` ANSI, `llms.txt <= 4 KB`, `AGENTS.md <= 8 KB`) en `tests/lab/verify_lab.py`.
+
 ## [1.2.0] - 2026-12-16
 
 ### Agregado

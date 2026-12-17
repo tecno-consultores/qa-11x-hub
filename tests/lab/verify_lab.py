@@ -253,9 +253,31 @@ def _verify_cli_and_dockerhub_dry_run(work_lab: Path, tmp_dir: Path) -> None:
             ]
         )
     assert rc == 0
-    cli_out = json.loads(buf.getvalue())
+    raw_cli = buf.getvalue().strip()
+    assert "\n" not in raw_cli, "hub_ingest_client output not single-line compact"
+    assert "\x1b[" not in raw_cli, "hub_ingest_client output contains ANSI escapes"
+    assert len(raw_cli.encode("utf-8")) <= 2048, "PASS hub_ingest_client JSON exceeded 2048 B"
+    cli_out = json.loads(raw_cli)
     assert len(cli_out["results"]) == 6
     assert cli_out["results"][1]["stripped_snippets"] is True
+
+    # QA-AI-TOKEN-ECON-01: doc budgets + bounded massive FAIL <= 8192 B
+    assert (REPO_ROOT / "llms.txt").stat().st_size <= 4096, "llms.txt exceeds 4096 B"
+    assert (REPO_ROOT / "AGENTS.md").stat().st_size <= 8192, "AGENTS.md exceeds 8192 B"
+    many_res = [
+        {"endpoint": f"/api/v1/ingest/{i}", "status": "\x1b[31mERROR\x1b[0m", "code": 422}
+        for i in range(35)
+    ]
+    bounded_raw = hub_ingest_client.format_compact_output(
+        "tecno-consultores/qa-11x-hub", many_res, limit=15, full=False
+    )
+    assert "\n" not in bounded_raw
+    assert "\x1b[" not in bounded_raw
+    assert len(bounded_raw.encode("utf-8")) <= 8192
+    bounded_doc = json.loads(bounded_raw)
+    assert bounded_doc["truncated"] is True
+    assert bounded_doc["remaining"] == 20
+    assert len(bounded_doc["results"]) == 15
 
     _assert_raises(
         hub_ingest_client.DuplicateJsonKeyError,
