@@ -8,7 +8,7 @@
 [![Vue 3 + TypeScript](https://img.shields.io/badge/Frontend-Vue_3_%2B_TS-46b074.svg)](frontend/)
 [![Rule Zero Docker](https://img.shields.io/badge/Execution-Rule_Zero_Docker-0ea5e9.svg)](#rule-zero-y-soberanía-local)
 
-> 🌐 **Idioma:** [🇺🇸 English (Canonical)](README.md) · **Español (Espejo 1:1)**
+> 🌐 **Idioma:** [🇺🇸 English (Canonical)](README.md) · **Español (Espejo 1:1)** · 📚 **[Documentación Completa (`docs-11x`)](https://docs-11x.tecnoconsultores.net/es/qa-11x/repos/qa-11x-hub/)**
 
 **Portal auto-hospedado de gobernanza DevSecOps multi-repositorio y atestación criptográfica para el ecosistema [QA-11X](https://github.com/tecno-consultores/qa-11x).**
 
