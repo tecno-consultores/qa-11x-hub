@@ -89,7 +89,7 @@ services:
       retries: 10
 
   api:
-    image: sinfallas/qa-11x-hub-api:1.2.0@sha256:57ad64f6f0fcb9d4dd0a10dc7ba14585e7a045b4e6e645505ce6742a4d5eadfb
+    image: sinfallas/qa-11x-hub-api:1.2.1@sha256:0954bfa0d13811d147894cea66f5d46b2ba77faefcbbb42a211ab674cab43f3b
     hostname: api
     pull_policy: if_not_present
     mem_limit: 1g
@@ -112,7 +112,7 @@ services:
       HUB_VAULT_KEY: "${HUB_VAULT_KEY:?Set base64 32-byte HUB_VAULT_KEY}"
       HUB_VAULT_KEY_ID: "${HUB_VAULT_KEY_ID:-v1}"
       HUB_VAULT_PREVIOUS_KEYS: "${HUB_VAULT_PREVIOUS_KEYS:-{}}"
-      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.23.1}"
+      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.23.2}"
       HUB_FORWARDED_ALLOW_IPS: "${HUB_FORWARDED_ALLOW_IPS:-172.16.0.0/12,10.0.0.0/8,127.0.0.1}"
       HUB_RATE_LIMIT_AUTH_FAIL_MAX: "${HUB_RATE_LIMIT_AUTH_FAIL_MAX:-20}"
       HUB_RATE_LIMIT_INGEST_MAX: "${HUB_RATE_LIMIT_INGEST_MAX:-120}"
@@ -136,7 +136,7 @@ services:
       retries: 10
 
   frontend:
-    image: sinfallas/qa-11x-hub-web:1.2.0@sha256:785a94d93fadf98a0473dafd524a0b1d16b40e7869980267a81212ab8ccb930a
+    image: sinfallas/qa-11x-hub-web:1.2.1@sha256:1c72f745f7327faac5fda074c3c556ad448e4948a7a908a57838371c5563e194
     hostname: frontend
     pull_policy: if_not_present
     mem_limit: 512m

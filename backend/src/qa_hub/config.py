@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     hub_vault_previous_keys: str = Field(default="{}", alias="HUB_VAULT_PREVIOUS_KEYS")
     fleet_signing_key: str = Field(default="", alias="FLEET_SIGNING_KEY")
     hub_latest_qa11x_version: str = Field(
-        default="3.23.1", alias="HUB_LATEST_QA11X_VERSION"
+        default="3.23.2", alias="HUB_LATEST_QA11X_VERSION"
     )
     hub_forwarded_allow_ips: str = Field(
         default="172.16.0.0/12,10.0.0.0/8,127.0.0.1",

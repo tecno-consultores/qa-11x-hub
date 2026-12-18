@@ -21,7 +21,7 @@ class RepositoryCreate(StrictSchema):
     slug: str = Field(min_length=3, max_length=180)
     display_name: str = Field(min_length=1, max_length=180)
     declared_tier: TierLiteral = "standard"
-    qa11x_version: str = Field(default="3.23.1", min_length=1, max_length=32)
+    qa11x_version: str = Field(default="3.23.2", min_length=1, max_length=32)
     hmac_key: str | None = Field(default=None, min_length=16, max_length=256)
     cosign_public_key_pem: str | None = Field(default=None, max_length=4096)
 

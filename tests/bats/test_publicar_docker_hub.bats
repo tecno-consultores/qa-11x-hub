@@ -23,7 +23,7 @@ teardown() {
   run "${SCRIPT_PATH}" --help
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"Usage: publicar-docker-hub.sh"* ]]
-  [[ "${output}" == *"(default: 1.2.0)"* ]]
+  [[ "${output}" == *"(default: 1.2.1)"* ]]
 
   run "${SCRIPT_PATH}" --bogus
   [ "${status}" -eq 2 ]
@@ -48,8 +48,8 @@ teardown() {
   run "${SCRIPT_PATH}" --dry-run
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"[dry-run]"* ]]
-  [[ "${output}" == *"sinfallas/qa-11x-hub-api:1.2.0"* ]]
-  [[ "${output}" == *"sinfallas/qa-11x-hub-web:1.2.0"* ]]
+  [[ "${output}" == *"sinfallas/qa-11x-hub-api:1.2.1"* ]]
+  [[ "${output}" == *"sinfallas/qa-11x-hub-web:1.2.1"* ]]
   [[ "${output}" != *"--push"* ]]
 
   run "${SCRIPT_PATH}" --dry-run --version 0.3.0 --namespace sinfallas --platforms linux/amd64,linux/arm64

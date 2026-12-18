@@ -389,8 +389,8 @@ def _verify_cli_and_dockerhub_dry_run(work_lab: Path, tmp_dir: Path) -> None:
     )
     assert pub_dry.returncode == 0, pub_dry.stderr
     assert "linux/amd64,linux/arm64" in pub_dry.stdout
-    assert "sinfallas/qa-11x-hub-api:1.2.0" in pub_dry.stdout
-    assert "sinfallas/qa-11x-hub-web:1.2.0" in pub_dry.stdout
+    assert "sinfallas/qa-11x-hub-api:1.2.1" in pub_dry.stdout
+    assert "sinfallas/qa-11x-hub-web:1.2.1" in pub_dry.stdout
     assert "--push" not in pub_dry.stdout
 
     pub_ci = subprocess.run(
@@ -412,10 +412,10 @@ def _verify_governance_files() -> None:
     assert cfg["governanceDocs"]["ROADMAP.md"] == "enabled"
 
     calm = _load_json(REPO_ROOT / "architecture" / "qa-11x-hub.calm.json")
-    assert calm["metadata"][0]["qa-11x"]["version"] == "1.2.0"
+    assert calm["metadata"][0]["qa-11x"]["version"] == "1.2.1"
 
     openapi = _load_json(REPO_ROOT / "docs" / "schemas" / "openapi-v1.json")
-    assert openapi["x-qa-11x-contract-freeze"]["version"] == "1.2.0"
+    assert openapi["x-qa-11x-contract-freeze"]["version"] == "1.2.1"
     assert "/api/v1/audit-log/checkpoint" in openapi["paths"]
     assert "/api/v1/trends/summary" in openapi["paths"]
 
@@ -426,40 +426,40 @@ def _verify_governance_files() -> None:
 
 
 def _verify_h03_version_digest_sync() -> None:
-    """H-03: Hub defaults (1.2.0 / 3.23.1) and prod Compose OCI digests stay synced."""
-    assert HUB_VERSION == "1.2.0"
+    """H-03: Hub defaults (1.2.1 / 3.23.2) and prod Compose OCI digests stay synced."""
+    assert HUB_VERSION == "1.2.1"
     saved = os.environ.pop("HUB_LATEST_QA11X_VERSION", None)
     try:
-        assert Settings().hub_latest_qa11x_version == "3.23.1"
+        assert Settings().hub_latest_qa11x_version == "3.23.2"
     finally:
         if saved is not None:
             os.environ["HUB_LATEST_QA11X_VERSION"] = saved
     repo_in = RepositoryCreate(slug="tecno-consultores/demo", display_name="Demo")
-    assert repo_in.qa11x_version == "3.23.1"
+    assert repo_in.qa11x_version == "3.23.2"
 
     openapi = _load_json(REPO_ROOT / "docs" / "schemas" / "openapi-v1.json")
     repo_props = openapi["components"]["schemas"]["RepositoryCreate"]["properties"]
-    assert repo_props["qa11x_version"]["default"] == "3.23.1"
+    assert repo_props["qa11x_version"]["default"] == "3.23.2"
 
     prod_compose = (REPO_ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
     api_pin = (
-        "sinfallas/qa-11x-hub-api:1.2.0@"
-        "sha256:57ad64f6f0fcb9d4dd0a10dc7ba14585e7a045b4e6e645505ce6742a4d5eadfb"
+        "sinfallas/qa-11x-hub-api:1.2.1@"
+        "sha256:0954bfa0d13811d147894cea66f5d46b2ba77faefcbbb42a211ab674cab43f3b"
     )
     web_pin = (
-        "sinfallas/qa-11x-hub-web:1.2.0@"
-        "sha256:785a94d93fadf98a0473dafd524a0b1d16b40e7869980267a81212ab8ccb930a"
+        "sinfallas/qa-11x-hub-web:1.2.1@"
+        "sha256:1c72f745f7327faac5fda074c3c556ad448e4948a7a908a57838371c5563e194"
     )
     assert api_pin in prod_compose
     assert web_pin in prod_compose
-    assert "HUB_LATEST_QA11X_VERSION:-3.23.1" in prod_compose
+    assert "HUB_LATEST_QA11X_VERSION:-3.23.2" in prod_compose
     assert "1.0.0" not in prod_compose
     assert "3.21.0" not in prod_compose
 
     dev_compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "HUB_LATEST_QA11X_VERSION:-3.23.1" in dev_compose
+    assert "HUB_LATEST_QA11X_VERSION:-3.23.2" in dev_compose
     env_example = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
-    assert "HUB_LATEST_QA11X_VERSION=3.23.1" in env_example
+    assert "HUB_LATEST_QA11X_VERSION=3.23.2" in env_example
 
 
 def main() -> int:

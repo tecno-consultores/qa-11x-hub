@@ -239,14 +239,14 @@ async def test_audit_checkpoint_http_route_and_rbac() -> None:
 def test_openapi_v1_frozen_contract_parity() -> None:
     assert FROZEN_OPENAPI.is_file(), "Missing frozen docs/schemas/openapi-v1.json"
     frozen = json.loads(FROZEN_OPENAPI.read_text(encoding="utf-8"))
-    assert frozen["x-qa-11x-contract-freeze"]["version"] == "1.2.0"
+    assert frozen["x-qa-11x-contract-freeze"]["version"] == "1.2.1"
     assert (
         frozen["x-qa-11x-contract-freeze"]["deprecation_policy"]
         == "1-minor-additive-only"
     )
 
     live = create_app().openapi()
-    assert live["info"]["version"] == "1.2.0"
+    assert live["info"]["version"] == "1.2.1"
     assert set(live["paths"].keys()) == set(frozen["paths"].keys())
     assert "/api/v1/audit-log/checkpoint" in live["paths"]
     assert "/api/v1/trends/summary" in live["paths"]
@@ -261,16 +261,16 @@ def test_openapi_v1_frozen_contract_parity() -> None:
 
 
 def test_h03_synchronized_version_defaults() -> None:
-    """H-03: Hub runtime, schema, and OpenAPI defaults stay on 1.2.0 / 3.23.1."""
-    assert __version__ == "1.2.0"
+    """H-03: Hub runtime, schema, and OpenAPI defaults stay on 1.2.1 / 3.23.2."""
+    assert __version__ == "1.2.1"
     with patch.dict(os.environ, {}, clear=True):
-        assert Settings().hub_latest_qa11x_version == "3.23.1"
+        assert Settings().hub_latest_qa11x_version == "3.23.2"
     repo_in = RepositoryCreate(slug="tecno-consultores/demo", display_name="Demo")
-    assert repo_in.qa11x_version == "3.23.1"
+    assert repo_in.qa11x_version == "3.23.2"
 
     frozen = json.loads(FROZEN_OPENAPI.read_text(encoding="utf-8"))
     live = create_app().openapi()
     frozen_props = frozen["components"]["schemas"]["RepositoryCreate"]["properties"]
     live_props = live["components"]["schemas"]["RepositoryCreate"]["properties"]
-    assert frozen_props["qa11x_version"]["default"] == "3.23.1"
-    assert live_props["qa11x_version"]["default"] == "3.23.1"
+    assert frozen_props["qa11x_version"]["default"] == "3.23.2"
+    assert live_props["qa11x_version"]["default"] == "3.23.2"

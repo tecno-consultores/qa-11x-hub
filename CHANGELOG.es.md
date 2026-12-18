@@ -7,6 +7,8 @@ Todos los cambios relevantes de `qa-11x-hub` se documentan en este archivo sigui
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
 ### Agregado
 - **Estabilización Ola 5.5 (`v1.2.1`, `C-02`, `H-03`, `H-04`, `M-05`, `M-07`, `L-02`):**
   - Activada verificación Cosign server-side fail-closed directa (cero columnas extra), verificación `.hmac` en `fleet.lock.json`, selección de hash DSSE según curva y retiro de `LegacyFleetLockSchema` (`C-02`).

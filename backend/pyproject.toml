@@ -3,7 +3,7 @@
 
 [project]
 name = "qa-11x-hub-backend"
-version = "1.2.0"
+version = "1.2.1"
 description = "Multi-tenant FastAPI control plane for QA-11X cryptographic attestations, PG17 RLS, and WORM audit chains"
 requires-python = ">=3.12"
 dependencies = [

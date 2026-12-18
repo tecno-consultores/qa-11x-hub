@@ -7,6 +7,8 @@ All notable changes to `qa-11x-hub` are documented in this file following [Keep 
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
 ### Added
 - **Wave 5.5 Stabilization (`v1.2.1`, `C-02`, `H-03`, `H-04`, `M-05`, `M-07`, `L-02`):**
   - Enabled direct fail-closed server-side Cosign verification (zero extra DB column), `.hmac` verification on `fleet.lock.json`, curve-matched DSSE hash selection, and retired `LegacyFleetLockSchema` (`C-02`).
