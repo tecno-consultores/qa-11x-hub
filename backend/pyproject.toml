@@ -94,3 +94,28 @@ max-returns = 4
 strict = true
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
+
+[tool.mutmut]
+source_paths = ["src/"]
+do_not_mutate = [
+    "src/qa_hub/__init__.py",
+    "src/qa_hub/bootstrap.py",
+    "src/qa_hub/config.py",
+    "src/qa_hub/main.py",
+    "src/qa_hub/api/*",
+    "src/qa_hub/db/*",
+    "src/qa_hub/schemas/*",
+    "src/qa_hub/services/*",
+    "src/qa_hub/domain/__init__.py",
+    "src/qa_hub/domain/_sec06.py",
+    "src/qa_hub/domain/fleet_lock.py",
+    "src/qa_hub/domain/governance.py",
+    "src/qa_hub/domain/sarif.py",
+    "src/qa_hub/security/__init__.py",
+    "src/qa_hub/security/json_strict.py",
+    "src/qa_hub/security/middleware.py",
+    "src/qa_hub/security/sanitize.py",
+    "src/qa_hub/security/vault.py",
+]
+pytest_add_cli_args = ["-o", "addopts=--import-mode=importlib --strict-markers", "-p", "no:cov", "-x", "-m", "not integration", "-k", "not test_openapi_v1_frozen_contract_parity and not test_h03_synchronized_version_defaults"]
+pytest_add_cli_args_test_selection = ["tests/"]

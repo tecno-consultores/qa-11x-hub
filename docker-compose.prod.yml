@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
 # Hardened digest-pinned production Docker Compose stack for qa-11x-hub (100% self-hosted, 127.0.0.1 bound).
-# Prerequisite: supply real non-default secrets and @sha256 digests emitted by local `make publish-docker`.
+# Prerequisite: supply real non-default secrets (images are pinned to verified @sha256 digests).
 
 services:
   postgres:
@@ -28,6 +28,8 @@ services:
     volumes:
       - postgres-prod-data:/var/lib/postgresql/data
       - ./backend/initdb:/docker-entrypoint-initdb.d:ro
+    networks:
+      - datastore
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hub_migrator} -d ${POSTGRES_DB:-qa_hub_db}"]
       interval: 5s
@@ -50,29 +52,44 @@ services:
       - /tmp:size=32M,noexec,nosuid,nodev
     security_opt:
       - no-new-privileges:true
-    command: >
-      keydb-server
-      --server-threads 2
-      --appendonly no
-      --save ""
-      --dir /tmp
-      --maxmemory 256mb
-      --maxmemory-policy volatile-lru
-      --rename-command CONFIG ""
-      --rename-command DEBUG ""
-      --rename-command SHUTDOWN ""
-      --rename-command SLAVEOF ""
-      --rename-command REPLICAOF ""
-      --rename-command FLUSHALL ""
-      --rename-command FLUSHDB ""
+    environment:
+      KEYDB_PASSWORD: "${KEYDB_PASSWORD:?Set a strong non-default KEYDB_PASSWORD}"
+      REDISCLI_AUTH: "${KEYDB_PASSWORD:?Set a strong non-default KEYDB_PASSWORD}"
+    networks:
+      - datastore
+    command:
+      - sh
+      - -eu
+      - -c
+      - |
+        umask 0377
+        KEYDB_HASH=$$(printf '%s' "$$KEYDB_PASSWORD" | sha256sum | cut -d' ' -f1)
+        printf 'user default off\nuser hub on #%s ~idemp:* ~rl:* +@read +@write +@connection -@admin -@dangerous\n' "$$KEYDB_HASH" > /tmp/users.acl
+        exec keydb-server \
+          --aclfile /tmp/users.acl \
+          --protected-mode yes \
+          --server-threads 2 \
+          --appendonly no \
+          --save "" \
+          --dir /tmp \
+          --maxmemory 256mb \
+          --maxmemory-policy volatile-lru \
+          --tcp-keepalive 300 \
+          --rename-command CONFIG "" \
+          --rename-command DEBUG "" \
+          --rename-command SHUTDOWN "" \
+          --rename-command SLAVEOF "" \
+          --rename-command REPLICAOF "" \
+          --rename-command FLUSHALL "" \
+          --rename-command FLUSHDB ""
     healthcheck:
-      test: ["CMD-SHELL", "keydb-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "keydb-cli --user hub ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
 
   api:
-    image: "sinfallas/qa-11x-hub-api:${HUB_IMAGE_VERSION:-1.0.0}@sha256:${HUB_API_SHA256:?Set 64-hex HUB_API_SHA256 from local make publish-docker}"
+    image: sinfallas/qa-11x-hub-api:1.2.0@sha256:57ad64f6f0fcb9d4dd0a10dc7ba14585e7a045b4e6e645505ce6742a4d5eadfb
     hostname: api
     pull_policy: if_not_present
     mem_limit: 1g
@@ -91,11 +108,12 @@ services:
       HUB_LOG_LEVEL: "${HUB_LOG_LEVEL:-INFO}"
       DATABASE_URL: "${DATABASE_URL:?Set runtime DATABASE_URL with non-default credentials}"
       MIGRATION_DATABASE_URL: "${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL with non-default credentials}"
-      REDIS_URL: "${REDIS_URL:-redis://keydb:6379/0}"
+      REDIS_URL: "${REDIS_URL:-redis://hub:${KEYDB_PASSWORD:?Set a strong non-default KEYDB_PASSWORD}@keydb:6379/0}"
       HUB_VAULT_KEY: "${HUB_VAULT_KEY:?Set base64 32-byte HUB_VAULT_KEY}"
       HUB_VAULT_KEY_ID: "${HUB_VAULT_KEY_ID:-v1}"
       HUB_VAULT_PREVIOUS_KEYS: "${HUB_VAULT_PREVIOUS_KEYS:-{}}"
-      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.21.0}"
+      HUB_LATEST_QA11X_VERSION: "${HUB_LATEST_QA11X_VERSION:-3.23.1}"
+      HUB_FORWARDED_ALLOW_IPS: "${HUB_FORWARDED_ALLOW_IPS:-172.16.0.0/12,10.0.0.0/8,127.0.0.1}"
       HUB_RATE_LIMIT_AUTH_FAIL_MAX: "${HUB_RATE_LIMIT_AUTH_FAIL_MAX:-20}"
       HUB_RATE_LIMIT_INGEST_MAX: "${HUB_RATE_LIMIT_INGEST_MAX:-120}"
     depends_on:
@@ -103,11 +121,14 @@ services:
         condition: service_healthy
       keydb:
         condition: service_healthy
+    networks:
+      - datastore
+      - edge
     ports:
       - "127.0.0.1:${HUB_API_PORT:-8000}:8000"
     command: >
       sh -c 'DATABASE_URL="$$MIGRATION_DATABASE_URL" python3 -m alembic upgrade head &&
-      exec python3 -m uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000'
+      exec python3 -m uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips "$$HUB_FORWARDED_ALLOW_IPS"'
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s
@@ -115,20 +136,28 @@ services:
       retries: 10
 
   frontend:
-    image: "sinfallas/qa-11x-hub-web:${HUB_IMAGE_VERSION:-1.0.0}@sha256:${HUB_WEB_SHA256:?Set 64-hex HUB_WEB_SHA256 from local make publish-docker}"
+    image: sinfallas/qa-11x-hub-web:1.2.0@sha256:785a94d93fadf98a0473dafd524a0b1d16b40e7869980267a81212ab8ccb930a
     hostname: frontend
     pull_policy: if_not_present
     mem_limit: 512m
     restart: "no"
     cpus: "${QA_CPU_LIMIT:-1.0}"
     pids_limit: 256
+    user: "101:101"
+    read_only: true
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32M,noexec,nosuid,nodev,mode=1777
+      - /var/cache/nginx:size=64M,noexec,nosuid,nodev,mode=1777
+      - /var/run:size=16M,noexec,nosuid,nodev,mode=1777
     depends_on:
       api:
         condition: service_healthy
+    networks:
+      - edge
     ports:
       - "127.0.0.1:${HUB_UI_PORT:-8080}:8080"
     healthcheck:
@@ -136,6 +165,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+networks:
+  datastore:
+    driver: bridge
+    internal: true
+  edge:
+    driver: bridge
 
 volumes:
   postgres-prod-data:

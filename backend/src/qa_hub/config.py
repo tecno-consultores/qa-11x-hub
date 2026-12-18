@@ -44,8 +44,13 @@ class Settings(BaseSettings):
     hub_vault_key: str = Field(default="", alias="HUB_VAULT_KEY")
     hub_vault_key_id: str = Field(default="v1", alias="HUB_VAULT_KEY_ID")
     hub_vault_previous_keys: str = Field(default="{}", alias="HUB_VAULT_PREVIOUS_KEYS")
+    fleet_signing_key: str = Field(default="", alias="FLEET_SIGNING_KEY")
     hub_latest_qa11x_version: str = Field(
-        default="3.20.1", alias="HUB_LATEST_QA11X_VERSION"
+        default="3.23.1", alias="HUB_LATEST_QA11X_VERSION"
+    )
+    hub_forwarded_allow_ips: str = Field(
+        default="172.16.0.0/12,10.0.0.0/8,127.0.0.1",
+        alias="HUB_FORWARDED_ALLOW_IPS",
     )
     hub_max_sarif_bytes: int = Field(default=2_097_152, alias="HUB_MAX_SARIF_BYTES")
     idempotency_ttl_seconds: int = Field(
@@ -108,12 +113,21 @@ def _validate_db_secrets(settings: Settings) -> None:
         )
 
 
+def _validate_forwarded_allow_ips(raw_csv: str) -> None:
+    tokens = [item.strip() for item in raw_csv.split(",") if item.strip()]
+    if "*" in tokens:
+        raise ValueError(
+            "APP_ENV=production forbids wildcard '*' in HUB_FORWARDED_ALLOW_IPS"
+        )
+
+
 def validate_production_secrets(settings: Settings) -> None:
-    """Fail closed in APP_ENV=production when Vault or PostgreSQL secrets use defaults."""
+    """Fail closed in APP_ENV=production when Vault, DB, or proxy settings are unsafe."""
     if not settings.is_production:
         return
     _validate_vault_secret(settings.hub_vault_key)
     _validate_db_secrets(settings)
+    _validate_forwarded_allow_ips(settings.hub_forwarded_allow_ips)
 
 
 @lru_cache(maxsize=1)

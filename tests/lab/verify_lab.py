@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import hub_ingest_client
+from qa_hub import __version__ as HUB_VERSION
 from qa_hub.config import Settings, validate_production_secrets
 from qa_hub.domain.attestation import SignatureStatus, verify_attestation
 from qa_hub.domain.cosign import (
@@ -31,7 +32,11 @@ from qa_hub.domain.cosign import (
     validate_cosign_public_key_pem,
     verify_cosign_bundle_offline,
 )
-from qa_hub.domain.fleet_lock import FleetLockValidationError, evaluate_fleet_lock
+from qa_hub.domain.fleet_lock import (
+    FleetLockValidationError,
+    evaluate_fleet_lock,
+    verify_fleet_lock_hmac,
+)
 from qa_hub.domain.governance import (
     GovernancePayloadError,
     parse_ci_gate_result,
@@ -39,6 +44,7 @@ from qa_hub.domain.governance import (
     verify_compliance_manifest,
 )
 from qa_hub.domain.sarif import SarifValidationError, parse_sarif_report
+from qa_hub.schemas.repository import RepositoryCreate
 from qa_hub.security.json_strict import DuplicateJsonKeyError, loads_strict_json
 
 LAB_ROOT = Path(__file__).resolve().parent
@@ -83,11 +89,30 @@ def _verify_nominal(work_lab: Path) -> None:
     assert att_res.status == SignatureStatus.VERIFIED_SHA256_ONLY
     assert att_res.parsed is not None and att_res.parsed.manifest_sha256 is None
 
-    # REQ-002 / R2: canonical qa-11x-fleet-sync 1.0 lockfile + legacy deprecated support
-    fleet_res = evaluate_fleet_lock(_load_json(nom / "fleet.lock.json"))
+    # REQ-002 / R2: canonical qa-11x-fleet-sync 1.0 lockfile + .hmac sidecar verification
+    fleet_doc = _load_json(nom / "fleet.lock.json")
+    fleet_res = evaluate_fleet_lock(fleet_doc)
     assert fleet_res.drift_count == 0
-    assert fleet_res.deprecated_format is False
     assert fleet_res.certified_at == "2026-12-14T10:00:00Z"
+
+    import hmac as _hmac
+
+    _fleet_key = b"fake-lab-fleet-hmac-key-11x"
+    _fleet_bytes = (nom / "fleet.lock.json").read_bytes()
+    _fleet_hex = _hmac.new(_fleet_key, _fleet_bytes, hashlib.sha256).hexdigest()
+    assert (
+        verify_fleet_lock_hmac(
+            fleet_doc, f"hmac-sha256:{_fleet_hex}  fleet.lock.json\n", _fleet_key
+        )
+        is True
+    )
+    _assert_raises(
+        FleetLockValidationError,
+        lambda: verify_fleet_lock_hmac(
+            fleet_doc, f"hmac-sha256:{'0' * 64}  fleet.lock.json\n", _fleet_key
+        ),
+        "fleet lock tampered HMAC mutant",
+    )
 
     # REQ-003 / R6: SARIF 2.1.0 4-level precedence + partialFingerprints + accepted suppression
     sarif_res = parse_sarif_report(_load_json(nom / "qa-11x-audit.sarif"), 2_097_152)
@@ -96,9 +121,9 @@ def _verify_nominal(work_lab: Path) -> None:
     assert len(sarif_res.findings) == 2
 
     # REQ-004: .qa-11x.json v3 metadata, bundle-manifest.json v1, ci_gate_result.json 1.0.0
-    meta = parse_repo_metadata(_load_json(nom / "qa-11x-config.json"), "3.20.1")
+    meta = parse_repo_metadata(_load_json(nom / "qa-11x-config.json"), "3.23.1")
     assert meta.declared_tier == "enterprise"
-    assert meta.qa11x_version == "3.20.1"
+    assert meta.qa11x_version == "3.23.1"
     assert "fastapi" in meta.stacks
 
     manifest = verify_compliance_manifest(_load_json(nom / "bundle-manifest.json"))
@@ -158,6 +183,11 @@ def _verify_nominal(work_lab: Path) -> None:
     assert _cosign_ok.status == CosignStatus.VERIFIED_COSIGN
     _assert_raises(
         CosignVerificationError,
+        lambda: verify_cosign_bundle_offline(_att_doc, None, _pub_pem),
+        "Cosign signature stripping mutant",
+    )
+    _assert_raises(
+        CosignVerificationError,
         lambda: verify_cosign_bundle_offline(
             {**_att_doc, "verdict": "BLOQUEADO"}, _bundle, _pub_pem
         ),
@@ -180,6 +210,25 @@ def _verify_degraded_and_mutants(work_lab: Path) -> None:
         FleetLockValidationError,
         lambda: evaluate_fleet_lock(_load_json(mut / "bad_digest_fleet.lock.json")),
         "bad digest fleet mutant",
+    )
+    _assert_raises(
+        FleetLockValidationError,
+        lambda: evaluate_fleet_lock(
+            {
+                "schema_version": "0.1.0",
+                "fleet_version": "3.20.0",
+                "images": [
+                    {
+                        "id": "python-uv-3.15",
+                        "repo": "sinfallas/base-python-uv",
+                        "tag": "3.15",
+                        "digest": "sha256:" + ("a" * 64),
+                        "status": "OK",
+                    }
+                ],
+            }
+        ),
+        "retired v0.1.0 legacy fleet lock mutant",
     )
 
     # REQ-003 / R6: snippet & secret blocked; rejected suppression active; guarded float
@@ -340,6 +389,8 @@ def _verify_cli_and_dockerhub_dry_run(work_lab: Path, tmp_dir: Path) -> None:
     )
     assert pub_dry.returncode == 0, pub_dry.stderr
     assert "linux/amd64,linux/arm64" in pub_dry.stdout
+    assert "sinfallas/qa-11x-hub-api:1.2.0" in pub_dry.stdout
+    assert "sinfallas/qa-11x-hub-web:1.2.0" in pub_dry.stdout
     assert "--push" not in pub_dry.stdout
 
     pub_ci = subprocess.run(
@@ -374,6 +425,43 @@ def _verify_governance_files() -> None:
         assert "github.com/tecno-consultores/qa-11x-fleet-sync" in content
 
 
+def _verify_h03_version_digest_sync() -> None:
+    """H-03: Hub defaults (1.2.0 / 3.23.1) and prod Compose OCI digests stay synced."""
+    assert HUB_VERSION == "1.2.0"
+    saved = os.environ.pop("HUB_LATEST_QA11X_VERSION", None)
+    try:
+        assert Settings().hub_latest_qa11x_version == "3.23.1"
+    finally:
+        if saved is not None:
+            os.environ["HUB_LATEST_QA11X_VERSION"] = saved
+    repo_in = RepositoryCreate(slug="tecno-consultores/demo", display_name="Demo")
+    assert repo_in.qa11x_version == "3.23.1"
+
+    openapi = _load_json(REPO_ROOT / "docs" / "schemas" / "openapi-v1.json")
+    repo_props = openapi["components"]["schemas"]["RepositoryCreate"]["properties"]
+    assert repo_props["qa11x_version"]["default"] == "3.23.1"
+
+    prod_compose = (REPO_ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    api_pin = (
+        "sinfallas/qa-11x-hub-api:1.2.0@"
+        "sha256:57ad64f6f0fcb9d4dd0a10dc7ba14585e7a045b4e6e645505ce6742a4d5eadfb"
+    )
+    web_pin = (
+        "sinfallas/qa-11x-hub-web:1.2.0@"
+        "sha256:785a94d93fadf98a0473dafd524a0b1d16b40e7869980267a81212ab8ccb930a"
+    )
+    assert api_pin in prod_compose
+    assert web_pin in prod_compose
+    assert "HUB_LATEST_QA11X_VERSION:-3.23.1" in prod_compose
+    assert "1.0.0" not in prod_compose
+    assert "3.21.0" not in prod_compose
+
+    dev_compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "HUB_LATEST_QA11X_VERSION:-3.23.1" in dev_compose
+    env_example = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "HUB_LATEST_QA11X_VERSION=3.23.1" in env_example
+
+
 def main() -> int:
     """Run all embedded offline laboratory assertions with Zero-Footprint & <60s budget."""
     started = time.monotonic()
@@ -390,6 +478,7 @@ def main() -> int:
         _verify_degraded_and_mutants(work_lab)
         _verify_cli_and_dockerhub_dry_run(work_lab, tmp_path)
         _verify_governance_files()
+        _verify_h03_version_digest_sync()
 
     after_hashes = _snapshot_tree_hashes(LAB_ROOT)
     elapsed = time.monotonic() - started

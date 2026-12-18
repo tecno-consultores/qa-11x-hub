@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -29,6 +31,7 @@ from qa_hub.db.session import (
     create_engine_and_sessionmaker,
 )
 from qa_hub.domain.attestation import SignatureStatus
+from qa_hub.domain.fleet_lock import FleetLockValidationError
 from qa_hub.schemas.ingest import AttestationIngestIn, FleetLockIngestIn, SarifIngestIn
 from qa_hub.schemas.repository import RepositoryCreate
 from qa_hub.security.rbac import AuthContext, AuthorizationError, Role
@@ -613,30 +616,55 @@ async def test_repo_ingest_and_dashboard_services_trimodal(
     )
     assert sarif_out.tool_name == "s"
 
+    canonical_fleet = {
+        "schema_version": "1.0",
+        "manifest_sha256": "sha256:" + ("1" * 64),
+        "certified_at": "2026-12-16T10:00:00Z",
+        "images": [
+            {
+                "id": "py",
+                "group": "qa-11x",
+                "repo": "sinfallas/base-python-uv",
+                "tag": "3.15",
+                "digest": "sha256:" + ("a" * 64),
+                "platforms": ["linux/amd64"],
+                "certified": True,
+            }
+        ],
+    }
+    fleet_bytes = (json.dumps(canonical_fleet, indent=2) + "\n").encode("utf-8")
+    fleet_sig = hmac.new(
+        b"fake-rotated-hmac-key-9999", fleet_bytes, hashlib.sha256
+    ).hexdigest()
+    fleet_ctx = IngestContext(
+        auth=ingestor_auth,
+        idempotency_key="idem-fleet-00001",
+        vault=vault_service,
+        max_sarif_bytes=100_000,
+        fleet_hmac_header=f"hmac-sha256:{fleet_sig}  fleet.lock.json\n",
+    )
     fleet_sess = _make_fake_session(
         [_scalar_result(repo_obj), _scalar_result(None), _scalar_result(None)]
     )
     fleet_out = await ingest_fleet_lock(
         fleet_sess,
-        ctx,
-        FleetLockIngestIn(
-            repo_slug=repo_obj.slug,
-            fleet_lock={
-                "schema_version": "1.0",
-                "fleet_version": "3.20.0",
-                "images": [
-                    {
-                        "id": "py",
-                        "repo": "sinfallas/base-python-uv",
-                        "tag": "3.15",
-                        "digest": "sha256:" + ("a" * 64),
-                        "status": "OK",
-                    }
-                ],
-            },
-        ),
+        fleet_ctx,
+        FleetLockIngestIn(repo_slug=repo_obj.slug, fleet_lock=canonical_fleet),
     )
     assert fleet_out.drift_count == 0
+    assert fleet_out.hmac_verified is True
+
+    # Missing fleet HMAC sidecar on repo with Vault HMAC key fails closed + WORM commit
+    fleet_missing_sess = _make_fake_session(
+        [_scalar_result(repo_obj), _scalar_result(None), _scalar_result(None)]
+    )
+    with pytest.raises(FleetLockValidationError, match="missing required HMAC"):
+        await ingest_fleet_lock(
+            fleet_missing_sess,
+            ctx,
+            FleetLockIngestIn(repo_slug=repo_obj.slug, fleet_lock=canonical_fleet),
+        )
+    fleet_missing_sess.commit.assert_awaited_once()
 
     # Dashboard summary (Virgin + Nominal) & compliance JSON/CSV exports
     virgin_summary = await build_dashboard_summary(

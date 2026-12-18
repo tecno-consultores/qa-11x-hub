@@ -25,6 +25,7 @@ ENV PYTHONPATH="/opt/qa-hub-deps:/app/src" \
     PATH="/opt/qa-hub-deps/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    HUB_FORWARDED_ALLOW_IPS="172.16.0.0/12,10.0.0.0/8,127.0.0.1" \
     HOME=/tmp
 
 COPY --from=builder /tmp/site-packages /opt/qa-hub-deps
@@ -39,4 +40,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
     CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 
-CMD ["python3", "-m", "uvicorn", "qa_hub.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec python3 -m uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips \"${HUB_FORWARDED_ALLOW_IPS:-172.16.0.0/12,10.0.0.0/8,127.0.0.1}\""]

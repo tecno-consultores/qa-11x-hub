@@ -8,6 +8,10 @@ Todos los cambios relevantes de `qa-11x-hub` se documentan en este archivo sigui
 ## [Unreleased]
 
 ### Agregado
+- **Estabilización Ola 5.5 (`v1.2.1`, `C-02`, `H-03`, `H-04`, `M-05`, `M-07`, `L-02`):**
+  - Activada verificación Cosign server-side fail-closed directa (cero columnas extra), verificación `.hmac` en `fleet.lock.json`, selección de hash DSSE según curva y retiro de `LegacyFleetLockSchema` (`C-02`).
+  - Endurecido despliegue de producción (`docker-compose.prod.yml` ACL KeyDB + `internal: true`, `frontend/Dockerfile` no-root `USER 101` + `read_only`, `uvicorn --proxy-headers`, prueba Nginx `429`, `+6` escenarios Karate v1.2.0, RLS PG17 en vivo y Playwright `TrendsPanel` SVG/360px) (`H-04`).
+  - Activadas pruebas de mutación L08 (`mutmut` target `qa-mutation` + `backend/tests/test_mutation_hardening.unit.py`, **`MSI=92.32%`** sobre `cosign.py`, `attestation.py`, `rbac.py`), añadidos `lefthook.yml`, `.agents/boundaries.json`, `{backend,frontend}/README.{md,es.md}` bilingües, CALM `QA-11X v3.23` y `--json`/`--limit`/`--full` en `scripts/hub-ingest.sh` (`53/53` Pytest `98.41%`, `12/12` BATS `99.12%` kcov, `qa-lab` `0.05s`, Graphify AST `2,052` nodos / `0` violaciones).
 - **Mandato #5 — Economía Estricta de Tokens para Agentes IA (`QA-AI-TOKEN-ECON-01`, `scripts/hub_ingest_client.py`, `tests/lab/verify_lab.py`):**
   - Migrada la salida stdout de `hub_ingest_client.py` a JSON compacto minificado libre de ANSI (`PASS <= 2 KB`) con truncamiento acotado de `results` (`--limit` por defecto `20`, opt-in `--full`, `truncated: true`, `remaining: N`, `FAIL <= 8 KB`).
   - Añadidas aserciones offline `QA-AI-TOKEN-ECON-01` (`PASS <= 2 KB`, `FAIL` masivo `<= 8 KB`, `0` ANSI, `llms.txt <= 4 KB`, `AGENTS.md <= 8 KB`) en `tests/lab/verify_lab.py`.

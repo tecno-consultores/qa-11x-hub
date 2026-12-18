@@ -5,6 +5,7 @@
 .PHONY: up down build-ui \
 	qa-lint qa-lint-backend qa-lint-frontend qa-lint-bash \
 	qa-unit qa-unit-backend qa-unit-frontend qa-unit-bash \
+	qa-mutation \
 	qa-orphans qa-migration qa-integration qa-bdd qa-e2e \
 	qa-lab qa-lab-live publish-docker-dry publish-docker \
 	qa-ci qa-all clean qa-clean
@@ -98,6 +99,19 @@ qa-unit-bash:
 
 qa-unit: qa-unit-backend qa-unit-frontend qa-unit-bash
 
+qa-mutation:
+	@echo "👽 [11X] Backend mutation testing (mutmut on cosign/attestation/rbac, MSI >= 80%)..."
+	@docker compose --project-directory "$(PROJECT_DIR)" -f "$(COMPOSE_QA)" run --rm -T --no-deps -u "$(QA_UID):$(QA_GID)" -e QA_OFFLINE="$(QA_OFFLINE)" qa-backend bash -euo pipefail -c '\
+		$(UV_SYNC_CMD) && \
+		site_pkgs="$$(uv run python -c "import sysconfig; print(sysconfig.get_path(\"purelib\"))")" && \
+		work="/tmp/mutmut-work"; rm -rf "$$work" && mkdir -p "$$work"; \
+		cp pyproject.toml "$$work/"; cp -r src tests "$$work/"; cd "$$work"; \
+		PYTHONPATH="$${site_pkgs}:$${work}/src:$${work}/tests" mutmut run --max-children 4 || true; \
+		res_file="/tmp/mutmut-results.txt"; \
+		(mutmut results --all true >"$$res_file" 2>&1 || mutmut results >"$$res_file" 2>&1); \
+		python3 -c "import sys; raw = sys.stdin.read(); keys = (\"killed\", \"survived\", \"timeout\", \"suspicious\", \"skipped\", \"not checked\", \"caught by type check\", \"no tests\"); alias = {\"not checked\": \"not_checked\", \"not_checked\": \"not_checked\", \"caught by type check\": \"killed\", \"no tests\": \"survived\"}; c = {\"killed\": 0, \"survived\": 0, \"timeout\": 0, \"suspicious\": 0, \"skipped\": 0, \"not_checked\": 0}; [c.__setitem__(alias.get(k, k), c[alias.get(k, k)] + 1) for ln in raw.splitlines() for k in (next((x for x in keys if ln.strip().lower().endswith(\": \" + x) or ln.strip().lower().endswith(\" \" + x)), None),) if k]; k, sv, sp, to = c[\"killed\"], c[\"survived\"], c[\"suspicious\"], c[\"timeout\"]; ev = k + sv + sp; ev <= 0 and sys.exit(\"0 evaluable mutants\"); msi = (k / ev) * 100.0; tag = \"PASS\" if msi >= 80.0 else \"FAIL\"; print(f\"[qa-mutation] {tag} MSI={msi:.2f}% (min=80.0% | killed={k}, survived={sv}, suspicious={sp}, timeout={to})\"); sys.exit(0 if msi >= 80.0 else 1)" <"$$res_file"'
+	@echo "✅ [11X] Backend mutation gate >= 80% MSI certified."
+
 qa-migration:
 	@echo "🗄️ [11X] Verifying Alembic <-> ORM parity against live PostgreSQL 17..."
 	@bash -c 'set -euo pipefail; \
@@ -141,7 +155,7 @@ qa-e2e: build-ui
 		docker compose --project-directory "$(PROJECT_DIR)" -f "$(COMPOSE_QA)" up -d --wait --wait-timeout 90 postgres keydb api ui-prod && \
 		docker compose --project-directory "$(PROJECT_DIR)" -f "$(COMPOSE_QA)" run --rm -T -u "$(QA_UID):$(QA_GID)" -e HUB_API_TOKEN=fake-hub-owner-token-11x-qa qa-backend python3 -c "import hashlib, json, urllib.request; \
 			base=\"http://api:8000\"; hdr={\"Authorization\":\"Bearer fake-hub-owner-token-11x-qa\",\"Content-Type\":\"application/json\",\"Idempotency-Key\":\"e2e-seed-repo-0001\"}; \
-			req=urllib.request.Request(base+\"/api/v1/repositories\", data=json.dumps({\"slug\":\"tecno-consultores/qa-11x-hub\",\"display_name\":\"QA-11X Hub\",\"declared_tier\":\"enterprise\",\"qa11x_version\":\"3.20.1\"}).encode(), headers=hdr, method=\"POST\"); \
+			req=urllib.request.Request(base+\"/api/v1/repositories\", data=json.dumps({\"slug\":\"tecno-consultores/qa-11x-hub\",\"display_name\":\"QA-11X Hub\",\"declared_tier\":\"enterprise\",\"qa11x_version\":\"3.23.1\"}).encode(), headers=hdr, method=\"POST\"); \
 			urllib.request.urlopen(req, timeout=10).read(); \
 			core={\"schema_version\":1,\"generated_at_utc\":\"2026-12-13T12:00:00Z\",\"git_head_sha\":\"a\"*40,\"git_tree_sha\":\"b\"*40,\"worktree_clean\":True,\"manifest_sha256\":None,\"verdict\":\"APTO PARA MERGE\",\"risk_level\":\"BAJO\",\"changed_files\":[\"backend/src/qa_hub/main.py\"],\"ast_dependents\":[],\"qa_evidence_stages\":[\"lint\",\"unit\"],\"release_gate\":{\"decision\":\"GO\",\"scope\":\"full\"},\"diff_coverage\":{\"status\":\"PASS\",\"line_coverage_pct\":98.5,\"branch_coverage_pct\":96.2},\"breaker_health\":{\"blocked\":False,\"max_streak\":0,\"total_oscillations\":0},\"blocking_reasons\":[]}; \
 			canon=json.dumps(core, sort_keys=True, separators=(\",\",\":\"), ensure_ascii=False); \

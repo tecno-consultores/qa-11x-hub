@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -70,8 +71,75 @@ def _extract_bearer_token(authorization: str | None) -> str:
     return parts[1].strip()
 
 
-def _resolve_client_id(request: Request) -> str:
+TrustedNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+TrustedAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+
+
+def _peer_host(request: Request) -> str:
     return request.client.host if request.client else "unknown"
+
+
+def _parse_ip(raw: str) -> TrustedAddress | None:
+    try:
+        return ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return None
+
+
+def _parse_network(raw: str) -> TrustedNetwork | None:
+    token = raw.strip()
+    if token in ("", "*"):
+        return None
+    try:
+        return ipaddress.ip_network(token, strict=False)
+    except ValueError:
+        return None
+
+
+def _parse_trusted_networks(raw_csv: str) -> tuple[TrustedNetwork, ...]:
+    networks: list[TrustedNetwork] = []
+    for item in raw_csv.split(","):
+        net = _parse_network(item)
+        if net is not None:
+            networks.append(net)
+    return tuple(networks)
+
+
+def _is_trusted_ip(addr: TrustedAddress, networks: tuple[TrustedNetwork, ...]) -> bool:
+    return any(addr in net for net in networks)
+
+
+def _parse_forwarded_ips(raw_header: str) -> list[TrustedAddress]:
+    parsed: list[TrustedAddress] = []
+    for part in raw_header.split(","):
+        addr = _parse_ip(part)
+        if addr is not None:
+            parsed.append(addr)
+    return parsed
+
+
+def _extract_forwarded_ip(
+    raw_header: str,
+    networks: tuple[TrustedNetwork, ...],
+    fallback: str,
+) -> str:
+    valid = _parse_forwarded_ips(raw_header)
+    for addr in reversed(valid):
+        if not _is_trusted_ip(addr, networks):
+            return str(addr)
+    return str(valid[0]) if valid else fallback
+
+
+def _resolve_client_id(request: Request, settings: Settings) -> str:
+    peer = _peer_host(request)
+    forwarded = request.headers.get("x-forwarded-for", "")
+    peer_ip = _parse_ip(peer) if forwarded else None
+    if peer_ip is None:
+        return peer
+    networks = _parse_trusted_networks(settings.hub_forwarded_allow_ips)
+    if not _is_trusted_ip(peer_ip, networks):
+        return peer
+    return _extract_forwarded_ip(forwarded, networks, peer)
 
 
 async def get_auth_context(
@@ -82,7 +150,7 @@ async def get_auth_context(
     settings: Settings = Depends(get_app_settings),
 ) -> AuthContext:
     """Authenticate Bearer API token with KeyDB 401 rate-limiting and RLS tenant pinning."""
-    client_id = _resolve_client_id(request)
+    client_id = _resolve_client_id(request, settings)
     await check_auth_failure_limit(cache, client_id, settings)
     try:
         raw_token = _extract_bearer_token(authorization)

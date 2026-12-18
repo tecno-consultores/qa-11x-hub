@@ -154,13 +154,51 @@ Feature: QA-11X Hub Black-Box HTTP Contracts (OSHP, RBAC, Idempotency, Attestati
     Then status 201
     And match response.medium_count == 1
 
+    # Canonical fleet.lock.json v1.0 with X-QA11X-Fleet-Hmac signed by repo HMAC key
+    * def hmacSha256Hex =
+      """
+      function(key, text) {
+        var mac = javax.crypto.Mac.getInstance('HmacSHA256');
+        var spec = new javax.crypto.spec.SecretKeySpec(new java.lang.String(key).getBytes('UTF-8'), 'HmacSHA256');
+        mac.init(spec);
+        var digest = mac.doFinal(new java.lang.String(text).getBytes('UTF-8'));
+        var sb = new java.lang.StringBuilder();
+        for (var i = 0; i < digest.length; i++) {
+          sb.append(java.lang.String.format('%02x', digest[i] & 0xff));
+        }
+        return sb.toString();
+      }
+      """
+    * def fleetCompact = '{"certified_at":"2026-12-16T10:00:00Z","images":[{"certified":true,"digest":"sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7","group":"qa-11x","id":"python-uv-3.15","platforms":["linux/amd64","linux/arm64"],"repo":"sinfallas/base-python-uv","tag":"3.15"}],"manifest_sha256":"sha256:1111111111111111111111111111111111111111111111111111111111111111","schema_version":"1.0"}'
+    * def fleetDoc = karate.fromString(fleetCompact)
+    * def fleetHmacHex = hmacSha256Hex('fake-karate-repo-hmac-secret-11x', fleetCompact)
+
     Given path '/api/v1/ingest/fleet-lock'
     And header Authorization = 'Bearer ' + ingestorToken
     And header Idempotency-Key = newIdemKey()
-    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', fleet_version: '3.20.0', images: [{ id: 'python-uv-3.15', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7', status: 'OK' }] } }
+    And header X-QA11X-Fleet-Hmac = 'hmac-sha256:' + fleetHmacHex + '  fleet.lock.json'
+    And request { repo_slug: '#(repoSlug)', fleet_lock: '#(fleetDoc)' }
     When method post
     Then status 201
     And match response.drift_count == 0
+    And match response.hmac_verified == true
+
+    # Tampered fleet HMAC fails closed (422)
+    Given path '/api/v1/ingest/fleet-lock'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And header X-QA11X-Fleet-Hmac = 'hmac-sha256:0000000000000000000000000000000000000000000000000000000000000000  fleet.lock.json'
+    And request { repo_slug: '#(repoSlug)', fleet_lock: '#(fleetDoc)' }
+    When method post
+    Then status 422
+
+    # Retired v0.1.0 legacy fleet lock fails closed (422)
+    Given path '/api/v1/ingest/fleet-lock'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '0.1.0', fleet_version: '3.20.0', images: [{ id: 'python-uv-3.15', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7', status: 'OK' }] } }
+    When method post
+    Then status 422
 
     # Repository detail, dashboard summary, compliance exports, audit-log, and WORM verify-chain
     Given path '/api/v1/repositories/' + postureRepoId
@@ -240,7 +278,7 @@ Feature: QA-11X Hub Black-Box HTTP Contracts (OSHP, RBAC, Idempotency, Attestati
     When method post
     Then status 201
     And match response.drift_count == 0
-    And match response.deprecated_format == false
+    And match response.hmac_verified == false
 
     # R6 (REQ-003): rejected suppression active + cross-scan dedup + SEC-06 snippet block
     * def sarifBody = { version: '2.1.0', runs: [{ tool: { driver: { name: 'qa-11x-r6' } }, results: [{ ruleId: 'SEC-08', level: 'error', properties: { 'security-severity': 'invalid' }, locations: [{ physicalLocation: { artifactLocation: { uri: 'backend/src/qa_hub/main.py' }, region: { startLine: 12 } } }], suppressions: [{ kind: 'inSource', status: 'rejected' }] }] }] }
@@ -394,3 +432,223 @@ Feature: QA-11X Hub Black-Box HTTP Contracts (OSHP, RBAC, Idempotency, Attestati
     And header Authorization = 'Bearer ' + ownerToken
     When method get
     Then status 200
+
+  @REQ-001 @REQ-003 @REQ-004 @REQ-006
+  Scenario: 6. v1.2.0 contracts: trends (summary, sarif-mttr, coverage-msi, fleet-drift), cosign-key registration & SEC-06 private PEM rejection, and WORM checkpoint
+    * def repoSlug = 'karate/v120-' + java.util.UUID.randomUUID().toString().substring(0, 8)
+    Given path '/api/v1/repositories'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = newIdemKey()
+    And request { slug: '#(repoSlug)', display_name: 'Karate v120 Trends & Cosign Repo', declared_tier: 'enterprise', qa11x_version: '3.23.1' }
+    When method post
+    Then status 201
+    * def v120RepoId = response.repository_id
+
+    * def sha256Hex =
+      """
+      function(text) {
+        var md = java.security.MessageDigest.getInstance('SHA-256');
+        var digest = md.digest(new java.lang.String(text).getBytes('UTF-8'));
+        var sb = new java.lang.StringBuilder();
+        for (var i = 0; i < digest.length; i++) {
+          sb.append(java.lang.String.format('%02x', digest[i] & 0xff));
+        }
+        return sb.toString();
+      }
+      """
+
+    # Seed attestation, two SARIF scans (open -> resolved for MTTR), CI gate with MSI, and fleet-lock
+    * def attCore = '{"ast_dependents":[],"blocking_reasons":[],"breaker_health":{"blocked":false,"max_streak":0,"total_oscillations":0},"changed_files":["backend/src/qa_hub/api/trends.py"],"diff_coverage":{"branch_coverage_pct":96.4,"line_coverage_pct":98.2,"status":"PASS"},"generated_at_utc":"2026-12-16T10:00:00Z","git_head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","git_tree_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","manifest_sha256":null,"qa_evidence_stages":["lint","unit","mutation"],"release_gate":{"decision":"GO","scope":"full"},"risk_level":"BAJO","schema_version":1,"verdict":"APTO PARA MERGE","worktree_clean":true}'
+    * def attDoc = karate.fromString(attCore)
+    * set attDoc.attestation_sha256 = sha256Hex(attCore)
+    Given path '/api/v1/ingest/attestation'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', attestation: '#(attDoc)' }
+    When method post
+    Then status 201
+
+    * def mttrFp = '1111111111111111111111111111111111111111111111111111111111111111'
+    Given path '/api/v1/ingest/sarif'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', sarif: { version: '2.1.0', runs: [{ tool: { driver: { name: 'qa-11x-v120' } }, results: [{ ruleId: 'SEC-08', level: 'warning', partialFingerprints: { primaryLocationLineHash: '#(mttrFp)' }, locations: [{ physicalLocation: { artifactLocation: { uri: 'backend/src/qa_hub/main.py' }, region: { startLine: 10 } } }] }] }] } }
+    When method post
+    Then status 201
+
+    # Second SARIF scan without mttrFp resolves the finding so MTTR series has >= 1 resolved bucket
+    Given path '/api/v1/ingest/sarif'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', sarif: { version: '2.1.0', runs: [{ tool: { driver: { name: 'qa-11x-v120' } }, results: [] }] } }
+    When method post
+    Then status 201
+
+    Given path '/api/v1/ingest/ci-gate'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', ci_gate: { schema_version: '1.0.0', provider: 'github', tier: 'enterprise', lang: 'en', verdict: 'PASS', exit_code: 0, skipped_gates: 0, mutation_msi_pct: 91.5, mutation_mode: 'incremental' } }
+    When method post
+    Then status 201
+    And match response.mutation_msi_pct == 91.5
+    And match response.mutation_mode == 'incremental'
+
+    Given path '/api/v1/ingest/fleet-lock'
+    And header Authorization = 'Bearer ' + ingestorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { repo_slug: '#(repoSlug)', fleet_lock: { schema_version: '1.0', manifest_sha256: 'sha256:2222222222222222222222222222222222222222222222222222222222222222', certified_at: '2026-12-16T10:00:00Z', images: [{ id: 'python-uv-3.15', group: 'qa-11x', repo: 'sinfallas/base-python-uv', tag: '3.15', digest: 'sha256:b7b2fe03853e3e26229d3f61bb0a92ccfae3251b450eb402cd5f9c57e0e530f7', platforms: ['linux/amd64', 'linux/arm64'], certified: true }] } }
+    When method post
+    Then status 201
+    And match response.drift_count == 0
+
+    # 1. GET /api/v1/trends/summary (200 auditor + OSHP, 403 ingestor)
+    Given path '/api/v1/trends/summary'
+    And param window = '30d'
+    And param repo_id = v120RepoId
+    And header Authorization = 'Bearer ' + auditorToken
+    When method get
+    Then status 200
+    And match response.window == '30d'
+    And match response.days == 30
+    And match response.latest_mutation_msi_pct == 91.5
+    And match response.latest_mutation_mode == 'incremental'
+    And assert response.sarif_resolved_count >= 1
+    And match header X-Frame-Options == 'DENY'
+
+    Given path '/api/v1/trends/summary'
+    And param window = '30d'
+    And header Authorization = 'Bearer ' + ingestorToken
+    When method get
+    Then status 403
+
+    # 2. GET /api/v1/trends/sarif-mttr (200 auditor, 403 ingestor)
+    Given path '/api/v1/trends/sarif-mttr'
+    And param window = '30d'
+    And param repo_id = v120RepoId
+    And header Authorization = 'Bearer ' + auditorToken
+    When method get
+    Then status 200
+    And match response.window == '30d'
+    And match response.days == 30
+    And assert response.resolved_total >= 1
+    And assert response.points.length >= 1
+
+    Given path '/api/v1/trends/sarif-mttr'
+    And header Authorization = 'Bearer ' + ingestorToken
+    When method get
+    Then status 403
+
+    # 3. GET /api/v1/trends/coverage-msi (200 auditor, 403 ingestor)
+    Given path '/api/v1/trends/coverage-msi'
+    And param window = '30d'
+    And param repo_id = v120RepoId
+    And header Authorization = 'Bearer ' + auditorToken
+    When method get
+    Then status 200
+    And match response.window == '30d'
+    And assert response.points.length >= 1
+
+    Given path '/api/v1/trends/coverage-msi'
+    And header Authorization = 'Bearer ' + ingestorToken
+    When method get
+    Then status 403
+
+    # 4. GET /api/v1/trends/fleet-drift (200 auditor, 403 ingestor)
+    Given path '/api/v1/trends/fleet-drift'
+    And param window = '30d'
+    And param repo_id = v120RepoId
+    And header Authorization = 'Bearer ' + auditorToken
+    When method get
+    Then status 200
+    And match response.window == '30d'
+    And match response.latest_drift_count == 0
+    And assert response.points.length >= 1
+
+    Given path '/api/v1/trends/fleet-drift'
+    And header Authorization = 'Bearer ' + ingestorToken
+    When method get
+    Then status 403
+
+    # 5. POST /api/v1/repositories/{repo_id}/cosign-key (422 private PEM, 403 non-owner, 200 valid public PEM + replay + 409 conflict)
+    * def genEcPemPair =
+      """
+      function() {
+        var kpg = java.security.KeyPairGenerator.getInstance('EC');
+        kpg.initialize(256);
+        var kp = kpg.generateKeyPair();
+        var nl = new java.lang.String('\n').getBytes('UTF-8');
+        var enc = java.util.Base64.getMimeEncoder(64, nl);
+        var pubPem = '-----BEGIN PUBLIC KEY-----\n' + enc.encodeToString(kp.getPublic().getEncoded()) + '\n-----END PUBLIC KEY-----\n';
+        var privHead = '-----BEGIN ' + 'PRIVATE KEY-----';
+        var privFoot = '-----END ' + 'PRIVATE KEY-----';
+        var privPem = privHead + '\n' + enc.encodeToString(kp.getPrivate().getEncoded()) + '\n' + privFoot + '\n';
+        return { pubPem: pubPem, privPem: privPem };
+      }
+      """
+    * def pair1 = genEcPemPair()
+    * def pair2 = genEcPemPair()
+
+    # SEC-06: private PEM MUST be rejected fail-closed with 422
+    Given path '/api/v1/repositories/' + v120RepoId + '/cosign-key'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = newIdemKey()
+    And request { cosign_public_key_pem: '#(pair1.privPem)' }
+    When method post
+    Then status 422
+
+    # RBAC: auditor is forbidden (403)
+    Given path '/api/v1/repositories/' + v120RepoId + '/cosign-key'
+    And header Authorization = 'Bearer ' + auditorToken
+    And header Idempotency-Key = newIdemKey()
+    And request { cosign_public_key_pem: '#(pair1.pubPem)' }
+    When method post
+    Then status 403
+
+    # Valid ECDSA P-256 public key -> 200 + idempotent replay (200) + conflict (409)
+    * def cosignIdem = newIdemKey()
+    Given path '/api/v1/repositories/' + v120RepoId + '/cosign-key'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = cosignIdem
+    And request { cosign_public_key_pem: '#(pair1.pubPem)' }
+    When method post
+    Then status 200
+    And match response.cosign_configured == true
+    And match response.slug == repoSlug
+    And match response.public_key_sha256 == '#regex [0-9a-f]{64}'
+
+    Given path '/api/v1/repositories/' + v120RepoId + '/cosign-key'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = cosignIdem
+    And request { cosign_public_key_pem: '#(pair1.pubPem)' }
+    When method post
+    Then status 200
+    And match header X-Idempotency-Replayed == 'true'
+
+    Given path '/api/v1/repositories/' + v120RepoId + '/cosign-key'
+    And header Authorization = 'Bearer ' + ownerToken
+    And header Idempotency-Key = cosignIdem
+    And request { cosign_public_key_pem: '#(pair2.pubPem)' }
+    When method post
+    Then status 409
+
+    # 6. GET /api/v1/audit-log/checkpoint (200 auditor + deterministic SHA-256, 403 ingestor, 401 unauth)
+    Given path '/api/v1/audit-log/checkpoint'
+    And header Authorization = 'Bearer ' + auditorToken
+    When method get
+    Then status 200
+    And match response.schema_version == '1.0.0'
+    And match response.valid == true
+    And assert response.entry_count >= 1
+    And assert response.seq_num >= 1
+    And match response.latest_hash == '#regex [0-9a-f]{64}'
+    And match response.checkpoint_sha256 == '#regex [0-9a-f]{64}'
+    And match header X-Content-Type-Options == 'nosniff'
+
+    Given path '/api/v1/audit-log/checkpoint'
+    And header Authorization = 'Bearer ' + ingestorToken
+    When method get
+    Then status 403
+
+    Given path '/api/v1/audit-log/checkpoint'
+    When method get
+    Then status 401

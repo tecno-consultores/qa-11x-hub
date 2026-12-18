@@ -1182,6 +1182,18 @@
             ],
             "title": "Cosign Payload B64"
           },
+          "fleet_hmac": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Hmac"
+          },
           "fleet_lock": {
             "additionalProperties": true,
             "title": "Fleet Lock",
@@ -1232,11 +1244,6 @@
             "title": "Cosign Status",
             "type": "string"
           },
-          "deprecated_format": {
-            "default": false,
-            "title": "Deprecated Format",
-            "type": "boolean"
-          },
           "drift_count": {
             "title": "Drift Count",
             "type": "integer"
@@ -1255,6 +1262,11 @@
           "fleet_version": {
             "title": "Fleet Version",
             "type": "string"
+          },
+          "hmac_verified": {
+            "default": false,
+            "title": "Hmac Verified",
+            "type": "boolean"
           },
           "images_count": {
             "title": "Images Count",
@@ -1511,7 +1523,7 @@
             "title": "Hmac Key"
           },
           "qa11x_version": {
-            "default": "3.20.1",
+            "default": "3.23.1",
             "maxLength": 32,
             "minLength": 1,
             "title": "Qa11X Version",
@@ -3083,6 +3095,22 @@
                 }
               ],
               "title": "X-Qa11X-Cosign-Bundle"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-QA11X-Fleet-Hmac",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Qa11X-Fleet-Hmac"
             }
           },
           {

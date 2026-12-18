@@ -125,6 +125,7 @@ async def post_ingest_fleet_lock(
     cosign_bundle_header: str | None = Header(
         default=None, alias="X-QA11X-Cosign-Bundle"
     ),
+    fleet_hmac_header: str | None = Header(default=None, alias="X-QA11X-Fleet-Hmac"),
     cache: AsyncCacheClient = Depends(get_cache_client),
     settings: Settings = Depends(get_app_settings),
     vault: VaultService = Depends(get_vault_service),
@@ -136,10 +137,14 @@ async def post_ingest_fleet_lock(
         vault=vault,
         max_sarif_bytes=settings.hub_max_sarif_bytes,
         cosign_bundle_header=cosign_bundle_header,
+        fleet_hmac_header=fleet_hmac_header,
+        fleet_signing_key=settings.fleet_signing_key.strip() or None,
     )
     req_data = payload.model_dump(mode="json")
     if cosign_bundle_header:
         req_data["_cosign_header"] = cosign_bundle_header
+    if fleet_hmac_header is not None:
+        req_data["_fleet_hmac_header"] = fleet_hmac_header
     mutation = MutationRequest(
         endpoint="POST:/api/v1/ingest/fleet-lock",
         idempotency_key=idempotency_key,

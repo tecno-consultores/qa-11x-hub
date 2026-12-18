@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import uuid
 from contextlib import asynccontextmanager
@@ -40,6 +41,7 @@ from qa_hub.domain.cosign import (
     validate_cosign_public_key_pem,
     verify_cosign_bundle_offline,
 )
+from qa_hub.domain.fleet_lock import FleetLockValidationError
 from qa_hub.domain.governance import GovernancePayloadError, parse_ci_gate_result
 from qa_hub.domain.sarif import SarifFindingMeta
 from qa_hub.main import AppOverrides, create_app
@@ -115,6 +117,37 @@ def _sign_ec_bundle(
                 "digest": base64.b64encode(digest).decode("ascii"),
             },
             "signature": base64.b64encode(sig).decode("ascii"),
+        },
+    }
+
+
+def _sign_ec_dsse_bundle(
+    priv: ec.EllipticCurvePrivateKey,
+    payload_doc: dict[str, Any],
+    hash_alg: hashes.HashAlgorithm,
+) -> dict[str, Any]:
+    payload_bytes = json.dumps(
+        payload_doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    pt = "application/vnd.in-toto+json"
+    pt_b = pt.encode("utf-8")
+    pae = (
+        b"DSSEv1 "
+        + str(len(pt_b)).encode("ascii")
+        + b" "
+        + pt_b
+        + b" "
+        + str(len(payload_bytes)).encode("ascii")
+        + b" "
+        + payload_bytes
+    )
+    sig = priv.sign(pae, ec.ECDSA(hash_alg))
+    return {
+        "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "dsseEnvelope": {
+            "payloadType": pt,
+            "payload": base64.b64encode(payload_bytes).decode("ascii"),
+            "signatures": [{"sig": base64.b64encode(sig).decode("ascii")}],
         },
     }
 
@@ -260,10 +293,14 @@ def test_cosign_offline_verification_ecdsa_ed25519_dsse_and_fail_closed() -> Non
     pretty_bytes = (json.dumps(att, indent=2, sort_keys=True) + "\n").encode("utf-8")
     bundle = _sign_ec_bundle(priv, pretty_bytes)
 
-    # Unsigned passes cleanly
+    # Unsigned passes cleanly only when repository has no registered Cosign key
     unsigned = verify_cosign_bundle_offline(att, None, None)
     assert unsigned.status == CosignStatus.UNSIGNED
     assert unsigned.bundle_sha256 is None
+
+    # Signature stripping fails closed when repo has a registered Cosign public key
+    with pytest.raises(CosignVerificationError, match="Cosign bundle is required"):
+        verify_cosign_bundle_offline(att, None, pub_pem)
 
     # Valid ECDSA P-256 messageSignature
     verified = verify_cosign_bundle_offline(att, bundle, pub_pem)
@@ -388,6 +425,55 @@ def test_cosign_offline_verification_ecdsa_ed25519_dsse_and_fail_closed() -> Non
         )
 
 
+def test_cosign_dsse_ecdsa_curve_dynamic_hash_and_unsupported_curve() -> None:
+    att = build_signed_attestation()
+    for curve, hash_alg in (
+        (ec.SECP256R1(), hashes.SHA256()),
+        (ec.SECP384R1(), hashes.SHA384()),
+        (ec.SECP521R1(), hashes.SHA512()),
+    ):
+        priv = ec.generate_private_key(curve)
+        pub_pem = (
+            priv.public_key()
+            .public_bytes(
+                serialization.Encoding.PEM,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+            .decode("utf-8")
+        )
+        dsse_bundle = _sign_ec_dsse_bundle(priv, att, hash_alg)
+        res = verify_cosign_bundle_offline(att, dsse_bundle, pub_pem)
+        assert res.status == CosignStatus.VERIFIED_COSIGN
+
+    # P-384 signed with wrong hash (SHA256 instead of SHA384) fails closed
+    p384_priv = ec.generate_private_key(ec.SECP384R1())
+    p384_pub = (
+        p384_priv.public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode("utf-8")
+    )
+    wrong_hash_bundle = _sign_ec_dsse_bundle(p384_priv, att, hashes.SHA256())
+    with pytest.raises(CosignVerificationError, match="DSSE envelope"):
+        verify_cosign_bundle_offline(att, wrong_hash_bundle, p384_pub)
+
+    # Unsupported ECDSA curve (SECP256K1) fails closed cleanly
+    k1_priv = ec.generate_private_key(ec.SECP256K1())
+    k1_pub = (
+        k1_priv.public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode("utf-8")
+    )
+    k1_bundle = _sign_ec_dsse_bundle(k1_priv, att, hashes.SHA256())
+    with pytest.raises(CosignVerificationError, match="Unsupported ECDSA curve"):
+        verify_cosign_bundle_offline(att, k1_bundle, k1_pub)
+
+
 # --- Service-layer tests for Cosign ingestion, key update, SARIF resolved_at, CI mutation ---
 
 
@@ -478,6 +564,21 @@ async def test_service_cosign_key_update_and_ingestion_flows(
             AttestationIngestIn(repo_slug=repo.slug, attestation=att),
         )
 
+    # Signature stripping (omitting Cosign bundle on key-registered repo) fails closed
+    strip_sess = _mock_session_with_repo(repo)
+    with pytest.raises(CosignVerificationError, match="Cosign bundle is required"):
+        await ingest_attestation(
+            strip_sess,
+            IngestContext(
+                auth=ingestor_auth,
+                idempotency_key="idem-cosign-strip-att",
+                vault=vault_service,
+                max_sarif_bytes=2_097_152,
+            ),
+            AttestationIngestIn(repo_slug=repo.slug, attestation=att),
+        )
+    strip_sess.commit.assert_awaited_once()
+
     # Fleet lock with Cosign sidecar records FleetSnapshot
     fleet_doc: dict[str, Any] = {
         "schema_version": "1.0",
@@ -513,9 +614,64 @@ async def test_service_cosign_key_update_and_ingestion_flows(
         ),
     )
     assert fl_out.cosign_status == "VERIFIED_COSIGN"
+    assert fl_out.hmac_verified is False
     assert any(
         isinstance(call.args[0], FleetSnapshot) for call in fl_sess.add.call_args_list
     )
+
+    # Fleet lock with FLEET_SIGNING_KEY verifies .hmac sidecar and fails closed on tamper
+    fleet_rendered = (json.dumps(fleet_doc, indent=2) + "\n").encode("utf-8")
+    fleet_key = "fake-env-fleet-signing-key-11x"
+    fleet_hex = hmac.new(
+        fleet_key.encode("utf-8"), fleet_rendered, hashlib.sha256
+    ).hexdigest()
+    fleet_hmac_hdr = f"hmac-sha256:{fleet_hex}  fleet.lock.json\n"
+    fl_hmac_out = await ingest_fleet_lock(
+        _mock_session_with_repo(repo),
+        IngestContext(
+            auth=ingestor_auth,
+            idempotency_key="idem-fleet-hmac-ok",
+            vault=vault_service,
+            max_sarif_bytes=2_097_152,
+            fleet_hmac_header=fleet_hmac_hdr,
+            fleet_signing_key=fleet_key,
+        ),
+        FleetLockIngestIn(
+            repo_slug=repo.slug, fleet_lock=fleet_doc, cosign_bundle=fleet_bundle
+        ),
+    )
+    assert fl_hmac_out.hmac_verified is True
+
+    fl_bad_sess = _mock_session_with_repo(repo)
+    with pytest.raises(FleetLockValidationError, match="verification failed"):
+        await ingest_fleet_lock(
+            fl_bad_sess,
+            IngestContext(
+                auth=ingestor_auth,
+                idempotency_key="idem-fleet-hmac-bad",
+                vault=vault_service,
+                max_sarif_bytes=2_097_152,
+                fleet_hmac_header=f"hmac-sha256:{'0' * 64}  fleet.lock.json",
+                fleet_signing_key=fleet_key,
+            ),
+            FleetLockIngestIn(
+                repo_slug=repo.slug, fleet_lock=fleet_doc, cosign_bundle=fleet_bundle
+            ),
+        )
+    fl_bad_sess.commit.assert_awaited_once()
+
+    # Signature stripping on fleet lock and compliance manifest fails closed
+    with pytest.raises(CosignVerificationError, match="Cosign bundle is required"):
+        await ingest_fleet_lock(
+            _mock_session_with_repo(repo),
+            IngestContext(
+                auth=ingestor_auth,
+                idempotency_key="idem-fleet-strip",
+                vault=vault_service,
+                max_sarif_bytes=2_097_152,
+            ),
+            FleetLockIngestIn(repo_slug=repo.slug, fleet_lock=fleet_doc),
+        )
 
     # Compliance manifest with valid & invalid Cosign sidecar
     core_manifest: dict[str, Any] = {
@@ -563,6 +719,15 @@ async def test_service_cosign_key_update_and_ingestion_flows(
             ),
             ComplianceManifestIngestIn(repo_slug=repo.slug, manifest=manifest_doc),
         )
+
+    man_strip_sess = _mock_session_with_repo(repo)
+    with pytest.raises(CosignVerificationError, match="Cosign bundle is required"):
+        await ingest_compliance_manifest(
+            man_strip_sess,
+            gov_ctx,
+            ComplianceManifestIngestIn(repo_slug=repo.slug, manifest=manifest_doc),
+        )
+    man_strip_sess.commit.assert_awaited_once()
 
     # CI Gate with mutation_msi_pct + mutation_mode
     ci_out = await ingest_ci_gate(
@@ -1065,3 +1230,25 @@ async def test_trends_and_cosign_http_routes_validation_and_error_handlers() -> 
                 )
                 assert rej.status_code == 422
                 assert rej.json()["cosign_status"] == "INVALID_COSIGN"
+
+            # Fleet-lock route forwards X-QA11X-Fleet-Hmac header and maps error to 422
+            bad_fleet_hmac = f"hmac-sha256:{'0' * 64}  fleet.lock.json"
+            with patch(
+                "qa_hub.api.ingest.ingest_fleet_lock",
+                new=AsyncMock(
+                    side_effect=FleetLockValidationError(
+                        "fleet.lock.json HMAC sidecar verification failed"
+                    )
+                ),
+            ):
+                fl_rej = await client.post(
+                    "/api/v1/ingest/fleet-lock",
+                    headers={
+                        **hdr,
+                        "Idempotency-Key": "idem-fleet-hmac-rej",
+                        "X-QA11X-Cosign-Bundle": "e30=",
+                        "X-QA11X-Fleet-Hmac": bad_fleet_hmac,
+                    },
+                    json={"repo_slug": "tecno-consultores/demo", "fleet_lock": {}},
+                )
+                assert fl_rej.status_code == 422

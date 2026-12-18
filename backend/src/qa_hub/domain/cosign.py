@@ -34,6 +34,12 @@ _HASH_ALGORITHMS: dict[str, tuple[Any, Any]] = {
     "SHA512": (hashlib.sha512, hashes.SHA512()),
 }
 
+_EC_CURVE_HASHES: dict[str, hashes.HashAlgorithm] = {
+    "secp256r1": hashes.SHA256(),
+    "secp384r1": hashes.SHA384(),
+    "secp521r1": hashes.SHA512(),
+}
+
 SupportedPublicKey = ec.EllipticCurvePublicKey | ed25519.Ed25519PublicKey
 
 
@@ -268,18 +274,30 @@ def _parse_dsse_payload(dsse: dict[str, Any], artifact_doc: dict[str, Any]) -> b
     return payload_bytes
 
 
+def _resolve_dsse_hash(public_key: SupportedPublicKey) -> hashes.HashAlgorithm:
+    if isinstance(public_key, ed25519.Ed25519PublicKey):
+        return hashes.SHA256()
+    hash_alg = _EC_CURVE_HASHES.get(public_key.curve.name.lower())
+    if hash_alg is None:
+        raise CosignVerificationError(
+            f"Unsupported ECDSA curve '{public_key.curve.name}' for DSSE verification"
+        )
+    return hash_alg
+
+
 def _match_dsse_signatures(
     signatures: list[Any],
     pae_bytes: bytes,
     public_key: SupportedPublicKey,
 ) -> bool:
+    hash_alg = _resolve_dsse_hash(public_key)
     for entry in signatures:
         if not isinstance(entry, dict):
             continue
         sig_bytes = _decode_b64_strict(
             entry.get("sig"), "dsseEnvelope.signatures[].sig"
         )
-        if _verify_asymmetric_sig(public_key, sig_bytes, pae_bytes, hashes.SHA256()):
+        if _verify_asymmetric_sig(public_key, sig_bytes, pae_bytes, hash_alg):
             return True
     return False
 
@@ -307,6 +325,26 @@ def _verify_dsse_envelope(
         )
 
 
+def _dispatch_cosign_envelope(
+    bundle_doc: dict[str, Any],
+    artifact_doc: dict[str, Any],
+    public_key: SupportedPublicKey,
+    raw_bytes: bytes | None,
+) -> None:
+    msg_sig = bundle_doc.get("messageSignature")
+    if isinstance(msg_sig, dict):
+        candidates = _candidate_artifact_bytes(artifact_doc, raw_bytes)
+        _verify_message_signature(msg_sig, candidates, public_key)
+        return
+    dsse = bundle_doc.get("dsseEnvelope")
+    if isinstance(dsse, dict):
+        _verify_dsse_envelope(dsse, artifact_doc, public_key)
+        return
+    raise CosignVerificationError(
+        "Cosign bundle must contain messageSignature or dsseEnvelope"
+    )
+
+
 def verify_cosign_bundle_offline(
     artifact_doc: dict[str, Any],
     bundle_doc: dict[str, Any] | None,
@@ -316,6 +354,11 @@ def verify_cosign_bundle_offline(
 ) -> CosignVerificationResult:
     """Verify optional detached Cosign sidecar offline in pure Python (fail-closed)."""
     if bundle_doc is None:
+        if repo_public_key_pem:
+            raise CosignVerificationError(
+                "Cosign bundle is required for repositories with a registered "
+                "cosign_public_key_pem"
+            )
         return CosignVerificationResult(
             status=CosignStatus.UNSIGNED, bundle_sha256=None
         )
@@ -325,19 +368,7 @@ def verify_cosign_bundle_offline(
         )
     public_key = _load_supported_public_key(repo_public_key_pem)
     raw_bytes = _resolve_verified_raw_payload(artifact_doc, raw_payload_b64)
-
-    msg_sig = bundle_doc.get("messageSignature")
-    dsse = bundle_doc.get("dsseEnvelope")
-    if isinstance(msg_sig, dict):
-        candidates = _candidate_artifact_bytes(artifact_doc, raw_bytes)
-        _verify_message_signature(msg_sig, candidates, public_key)
-    elif isinstance(dsse, dict):
-        _verify_dsse_envelope(dsse, artifact_doc, public_key)
-    else:
-        raise CosignVerificationError(
-            "Cosign bundle must contain messageSignature or dsseEnvelope"
-        )
-
+    _dispatch_cosign_envelope(bundle_doc, artifact_doc, public_key, raw_bytes)
     return CosignVerificationResult(
         status=CosignStatus.VERIFIED_COSIGN,
         bundle_sha256=_canonical_bundle_sha256(bundle_doc),

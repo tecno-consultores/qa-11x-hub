@@ -168,7 +168,7 @@ async def _run_live_lab() -> None:
         DATABASE_URL=runtime_url,
         REDIS_URL=redis_url,
         HUB_VAULT_KEY=vault_key,
-        HUB_LATEST_QA11X_VERSION="3.20.1",
+        HUB_LATEST_QA11X_VERSION="3.23.1",
         HUB_RATE_LIMIT_AUTH_FAIL_MAX=3,
         HUB_RATE_LIMIT_INGEST_MAX=2,
     )
@@ -228,7 +228,7 @@ async def _run_live_lab() -> None:
                         "slug": "lab-org/live-repo",
                         "display_name": "Live Lab Repo",
                         "declared_tier": "enterprise",
-                        "qa11x_version": "3.20.1",
+                        "qa11x_version": "3.23.1",
                     },
                 )
                 assert r_create.status_code == 201
@@ -245,7 +245,7 @@ async def _run_live_lab() -> None:
                         "slug": "lab-org/live-repo",
                         "display_name": "Live Lab Repo",
                         "declared_tier": "enterprise",
-                        "qa11x_version": "3.20.1",
+                        "qa11x_version": "3.23.1",
                     },
                 )
                 assert r_rep.status_code == 200
@@ -314,7 +314,7 @@ async def _run_live_lab() -> None:
                             "tier": "enterprise",
                             "stacks": ["fastapi", "vue3"],
                         },
-                        "qa11x_version": "3.20.1",
+                        "qa11x_version": "3.23.1",
                     },
                 )
                 assert r_meta.status_code == 201
@@ -373,12 +373,17 @@ async def _run_live_lab() -> None:
                 )
                 assert r_post_rev.status_code == 401
 
-                # Trigger 401 rate-limit (429 + Retry-After + OSHP)
+                # Trigger 401 rate-limit per forwarded client IP behind proxy (H-04)
+                ip_a = "198.51.100.10"
+                ip_b = "198.51.100.20"
                 statuses = []
                 for _ in range(4):
                     resp = await client.get(
                         "/api/v1/dashboard/summary",
-                        headers={"Authorization": "Bearer fake-bad-token-1234567890"},
+                        headers={
+                            "Authorization": "Bearer fake-bad-token-1234567890",
+                            "X-Forwarded-For": ip_a,
+                        },
                     )
                     statuses.append(resp.status_code)
                     if resp.status_code == 429:
@@ -386,8 +391,41 @@ async def _run_live_lab() -> None:
                         assert resp.headers["X-Frame-Options"] == "DENY"
                 assert 429 in statuses
 
+                # Prepending spoofed IP cannot bypass IP A's 429
+                r_spoof_a = await client.get(
+                    "/api/v1/dashboard/summary",
+                    headers={
+                        "Authorization": "Bearer fake-bad-token-1234567890",
+                        "X-Forwarded-For": f"203.0.113.99, {ip_a}",
+                    },
+                )
+                assert r_spoof_a.status_code == 429
+
+                # Distinct forwarded client IP B is NOT blocked by IP A's 429
+                r_ip_b_ok = await client.get(
+                    "/api/v1/dashboard/summary",
+                    headers={
+                        "Authorization": f"Bearer {owner_a}",
+                        "X-Forwarded-For": ip_b,
+                    },
+                )
+                assert r_ip_b_ok.status_code == 200
+                r_ip_b_401 = await client.get(
+                    "/api/v1/dashboard/summary",
+                    headers={
+                        "Authorization": "Bearer fake-bad-token-1234567890",
+                        "X-Forwarded-For": ip_b,
+                    },
+                )
+                assert r_ip_b_401.status_code == 401
+
                 # Verify WORM chain integrity and PG17 WORM immutability trigger
-                await redis_client.delete("rl:auth401:127.0.0.1", "rl:auth401:unknown")
+                await redis_client.delete(
+                    f"rl:auth401:{ip_a}",
+                    f"rl:auth401:{ip_b}",
+                    "rl:auth401:127.0.0.1",
+                    "rl:auth401:unknown",
+                )
                 r_chain = await client.get(
                     "/api/v1/audit-log/verify-chain",
                     headers={"Authorization": f"Bearer {owner_a}"},

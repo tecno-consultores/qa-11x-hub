@@ -4,22 +4,30 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import os
 import uuid
 from datetime import UTC, datetime
 
 import pytest
 from conftest import build_signed_attestation, make_vault_key_b64
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from qa_hub.config import Settings
 from qa_hub.db.session import apply_rls_tenant_context, create_engine_and_sessionmaker
+from qa_hub.domain.cosign import compute_public_key_sha256
 from qa_hub.main import AppOverrides, create_app
 from qa_hub.security.rbac import Role, hash_api_token, token_prefix
 from qa_hub.security.vault import VaultService
+from qa_hub.services.audit_service import compute_checkpoint_digest
 
 pytestmark = pytest.mark.integration
 
@@ -422,16 +430,70 @@ async def test_multitenant_rls_worm_hmac_and_idempotency_end_to_end() -> None:
                 assert r_sarif.status_code == 201
                 assert r_sarif.json()["high_count"] == 1
 
+                canonical_fleet = {
+                    "schema_version": "1.0",
+                    "manifest_sha256": "sha256:" + ("1" * 64),
+                    "certified_at": "2026-12-16T10:00:00Z",
+                    "images": [
+                        {
+                            "id": "python-uv-3.15",
+                            "group": "qa-11x",
+                            "repo": "sinfallas/base-python-uv",
+                            "tag": "3.15",
+                            "digest": "sha256:" + ("a" * 64),
+                            "platforms": ["linux/amd64", "linux/arm64"],
+                            "certified": True,
+                        }
+                    ],
+                }
+                fleet_bytes = (json.dumps(canonical_fleet, indent=2) + "\n").encode(
+                    "utf-8"
+                )
+                fleet_hmac = hmac.new(
+                    hmac_secret.encode("utf-8"), fleet_bytes, hashlib.sha256
+                ).hexdigest()
+                valid_fleet_hmac = f"hmac-sha256:{fleet_hmac}  fleet.lock.json"
+                bad_fleet_hmac = f"hmac-sha256:{'0' * 64}  fleet.lock.json"
                 r_fleet = await client.post(
                     "/api/v1/ingest/fleet-lock",
                     headers={
                         "Authorization": f"Bearer {tok_a['ingestor']}",
                         "Idempotency-Key": f"idem-fleet-{uuid.uuid4().hex}",
+                        "X-QA11X-Fleet-Hmac": valid_fleet_hmac,
+                    },
+                    json={
+                        "repo_slug": "alpha-org/qa-11x-hub",
+                        "fleet_lock": canonical_fleet,
+                    },
+                )
+                assert r_fleet.status_code == 201
+                assert r_fleet.json()["hmac_verified"] is True
+
+                # Tampered fleet HMAC and retired v0.1.0 fleet lock fail closed (422)
+                r_fleet_bad_hmac = await client.post(
+                    "/api/v1/ingest/fleet-lock",
+                    headers={
+                        "Authorization": f"Bearer {tok_a['ingestor']}",
+                        "Idempotency-Key": f"idem-fleet-bad-{uuid.uuid4().hex}",
+                        "X-QA11X-Fleet-Hmac": bad_fleet_hmac,
+                    },
+                    json={
+                        "repo_slug": "alpha-org/qa-11x-hub",
+                        "fleet_lock": canonical_fleet,
+                    },
+                )
+                assert r_fleet_bad_hmac.status_code == 422
+
+                r_fleet_legacy = await client.post(
+                    "/api/v1/ingest/fleet-lock",
+                    headers={
+                        "Authorization": f"Bearer {tok_a['ingestor']}",
+                        "Idempotency-Key": f"idem-fleet-legacy-{uuid.uuid4().hex}",
                     },
                     json={
                         "repo_slug": "alpha-org/qa-11x-hub",
                         "fleet_lock": {
-                            "schema_version": "1.0",
+                            "schema_version": "0.1.0",
                             "fleet_version": "3.20.0",
                             "images": [
                                 {
@@ -445,7 +507,7 @@ async def test_multitenant_rls_worm_hmac_and_idempotency_end_to_end() -> None:
                         },
                     },
                 )
-                assert r_fleet.status_code == 201
+                assert r_fleet_legacy.status_code == 422
 
                 summary_a = await client.get(
                     "/api/v1/dashboard/summary",
@@ -673,7 +735,172 @@ async def test_multitenant_rls_worm_hmac_and_idempotency_end_to_end() -> None:
                         headers={"Authorization": f"Bearer {tok_a['owner']}"},
                     )
                 ).status_code == 200
-                _ = tid_b
+
+                # H-04: Live PG17 RLS isolation for repositories.cosign_public_key_pem & WORM checkpoint
+                await _verify_cosign_key_rls_isolation(
+                    client, runtime_factory, tid_a, tid_b, tok_a, tok_b, repo_a_id
+                )
+                await _verify_audit_checkpoint_rls_isolation(
+                    client, tid_a, tid_b, tok_a, tok_b
+                )
     finally:
         await redis_client.aclose()
         await runtime_engine.dispose()
+
+
+def _generate_ec_pem_pair() -> tuple[str, str]:
+    priv = ec.generate_private_key(ec.SECP256R1())
+    pub_pem = (
+        priv.public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode("utf-8")
+    )
+    priv_pem = priv.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode("utf-8")
+    return pub_pem, priv_pem
+
+
+async def _verify_cosign_key_rls_isolation(
+    client: AsyncClient,
+    runtime_factory: async_sessionmaker[AsyncSession],
+    tid_a: uuid.UUID,
+    tid_b: uuid.UUID,
+    tok_a: dict[str, str],
+    tok_b: dict[str, str],
+    repo_a_id: str,
+) -> None:
+    pub_pem_a, priv_pem_a = _generate_ec_pem_pair()
+    pub_pem_b, _ = _generate_ec_pem_pair()
+
+    # SEC-06: private PEM rejected with 422
+    r_priv = await client.post(
+        f"/api/v1/repositories/{repo_a_id}/cosign-key",
+        headers={
+            "Authorization": f"Bearer {tok_a['owner']}",
+            "Idempotency-Key": f"idem-cosign-priv-{uuid.uuid4().hex}",
+        },
+        json={"cosign_public_key_pem": priv_pem_a},
+    )
+    assert r_priv.status_code == 422
+
+    # Tenant A registers its public key
+    r_ok = await client.post(
+        f"/api/v1/repositories/{repo_a_id}/cosign-key",
+        headers={
+            "Authorization": f"Bearer {tok_a['owner']}",
+            "Idempotency-Key": f"idem-cosign-ok-{uuid.uuid4().hex}",
+        },
+        json={"cosign_public_key_pem": pub_pem_a},
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["cosign_configured"] is True
+    assert r_ok.json()["public_key_sha256"] == compute_public_key_sha256(
+        pub_pem_a.strip() + "\n"
+    )
+
+    # Tenant B cannot overwrite Tenant A's cosign key via HTTP -> 404
+    r_cross = await client.post(
+        f"/api/v1/repositories/{repo_a_id}/cosign-key",
+        headers={
+            "Authorization": f"Bearer {tok_b['owner']}",
+            "Idempotency-Key": f"idem-cosign-cross-{uuid.uuid4().hex}",
+        },
+        json={"cosign_public_key_pem": pub_pem_b},
+    )
+    assert r_cross.status_code == 404
+
+    # Direct PG17 RLS isolation as app_runtime_user on repositories.cosign_public_key_pem
+    async with runtime_factory() as rls_sess:
+        await apply_rls_tenant_context(rls_sess, tid_b)
+        read_a_as_b = (
+            await rls_sess.execute(
+                text("SELECT cosign_public_key_pem FROM repositories WHERE id = :rid"),
+                {"rid": repo_a_id},
+            )
+        ).fetchall()
+        assert read_a_as_b == []
+
+        upd_a_as_b = await rls_sess.execute(
+            text(
+                "UPDATE repositories SET cosign_public_key_pem = :pem WHERE id = :rid"
+            ),
+            {"pem": pub_pem_b, "rid": repo_a_id},
+        )
+        assert upd_a_as_b.rowcount == 0
+        await rls_sess.rollback()
+
+    async with runtime_factory() as verify_sess:
+        await apply_rls_tenant_context(verify_sess, tid_a)
+        stored_pem = (
+            await verify_sess.execute(
+                text("SELECT cosign_public_key_pem FROM repositories WHERE id = :rid"),
+                {"rid": repo_a_id},
+            )
+        ).scalar_one()
+        assert stored_pem == pub_pem_a.strip() + "\n"
+        await verify_sess.rollback()
+
+
+async def _verify_audit_checkpoint_rls_isolation(
+    client: AsyncClient,
+    tid_a: uuid.UUID,
+    tid_b: uuid.UUID,
+    tok_a: dict[str, str],
+    tok_b: dict[str, str],
+) -> None:
+    r_cp_a = await client.get(
+        "/api/v1/audit-log/checkpoint",
+        headers={"Authorization": f"Bearer {tok_a['auditor']}"},
+    )
+    assert r_cp_a.status_code == 200
+    cp_a = r_cp_a.json()
+    assert cp_a["schema_version"] == "1.0.0"
+    assert cp_a["tenant_id"] == str(tid_a)
+    assert cp_a["valid"] is True
+    assert cp_a["entry_count"] >= 7
+    assert cp_a["checkpoint_sha256"] == compute_checkpoint_digest(
+        {
+            "schema_version": cp_a["schema_version"],
+            "tenant_id": cp_a["tenant_id"],
+            "valid": cp_a["valid"],
+            "seq_num": cp_a["seq_num"],
+            "entry_count": cp_a["entry_count"],
+            "latest_hash": cp_a["latest_hash"],
+        }
+    )
+
+    # Tenant B checkpoint sees strictly Tenant B's WORM chain (1 entry, distinct hash)
+    r_cp_b = await client.get(
+        "/api/v1/audit-log/checkpoint",
+        headers={"Authorization": f"Bearer {tok_b['auditor']}"},
+    )
+    assert r_cp_b.status_code == 200
+    cp_b = r_cp_b.json()
+    assert cp_b["tenant_id"] == str(tid_b)
+    assert cp_b["valid"] is True
+    assert cp_b["entry_count"] == 1
+    assert cp_b["latest_hash"] != cp_a["latest_hash"]
+    assert cp_b["checkpoint_sha256"] != cp_a["checkpoint_sha256"]
+    assert cp_b["checkpoint_sha256"] == compute_checkpoint_digest(
+        {
+            "schema_version": cp_b["schema_version"],
+            "tenant_id": cp_b["tenant_id"],
+            "valid": cp_b["valid"],
+            "seq_num": cp_b["seq_num"],
+            "entry_count": cp_b["entry_count"],
+            "latest_hash": cp_b["latest_hash"],
+        }
+    )
+
+    # Ingestor role forbidden on WORM checkpoint
+    r_cp_forb = await client.get(
+        "/api/v1/audit-log/checkpoint",
+        headers={"Authorization": f"Bearer {tok_a['ingestor']}"},
+    )
+    assert r_cp_forb.status_code == 403

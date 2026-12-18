@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -15,10 +16,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from conftest import InMemoryCache, make_vault_key_b64
 from httpx import ASGITransport, AsyncClient
 
+from qa_hub import __version__
 from qa_hub.config import Settings
 from qa_hub.db.models import AuditLogWorm
 from qa_hub.main import AppOverrides, create_app
 from qa_hub.schemas.dashboard import AuditCheckpointOut
+from qa_hub.schemas.repository import RepositoryCreate
 from qa_hub.security.rbac import AuthContext, Role
 from qa_hub.security.vault import VaultService
 from qa_hub.services.audit_service import (
@@ -255,3 +258,19 @@ def test_openapi_v1_frozen_contract_parity() -> None:
     )
     assert "AuditCheckpointOut" in live["components"]["schemas"]
     assert "TrendsSummaryOut" in live["components"]["schemas"]
+
+
+def test_h03_synchronized_version_defaults() -> None:
+    """H-03: Hub runtime, schema, and OpenAPI defaults stay on 1.2.0 / 3.23.1."""
+    assert __version__ == "1.2.0"
+    with patch.dict(os.environ, {}, clear=True):
+        assert Settings().hub_latest_qa11x_version == "3.23.1"
+    repo_in = RepositoryCreate(slug="tecno-consultores/demo", display_name="Demo")
+    assert repo_in.qa11x_version == "3.23.1"
+
+    frozen = json.loads(FROZEN_OPENAPI.read_text(encoding="utf-8"))
+    live = create_app().openapi()
+    frozen_props = frozen["components"]["schemas"]["RepositoryCreate"]["properties"]
+    live_props = live["components"]["schemas"]["RepositoryCreate"]["properties"]
+    assert frozen_props["qa11x_version"]["default"] == "3.23.1"
+    assert live_props["qa11x_version"]["default"] == "3.23.1"

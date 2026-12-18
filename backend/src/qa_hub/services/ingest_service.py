@@ -24,7 +24,11 @@ from qa_hub.domain.cosign import (
     decode_cosign_bundle_header,
     verify_cosign_bundle_offline,
 )
-from qa_hub.domain.fleet_lock import evaluate_fleet_lock
+from qa_hub.domain.fleet_lock import (
+    FleetLockValidationError,
+    evaluate_fleet_lock,
+    verify_fleet_lock_hmac,
+)
 from qa_hub.domain.sarif import parse_sarif_report
 from qa_hub.schemas.ingest import (
     AttestationIngestIn,
@@ -69,6 +73,8 @@ class IngestContext:
     vault: VaultService
     max_sarif_bytes: int
     cosign_bundle_header: str | None = None
+    fleet_hmac_header: str | None = None
+    fleet_signing_key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -348,15 +354,81 @@ async def ingest_sarif(
     )
 
 
+def _verify_fleet_hmac_with_key(
+    repo: Repository,
+    ctx: IngestContext,
+    payload: FleetLockIngestIn,
+) -> bool:
+    provided = (
+        ctx.fleet_hmac_header
+        if ctx.fleet_hmac_header is not None
+        else payload.fleet_hmac
+    )
+    if ctx.fleet_signing_key:
+        return verify_fleet_lock_hmac(
+            payload.fleet_lock,
+            provided,
+            ctx.fleet_signing_key.encode("utf-8"),
+            raw_payload_b64=payload.cosign_payload_b64,
+        )
+    has_repo_key = all(
+        (repo.hmac_key_ciphertext, repo.hmac_key_nonce, repo.hmac_key_kid)
+    )
+    if not has_repo_key:
+        return verify_fleet_lock_hmac(
+            payload.fleet_lock,
+            provided,
+            None,
+            raw_payload_b64=payload.cosign_payload_b64,
+        )
+    blob = EncryptedBlob(
+        ciphertext_b64=str(repo.hmac_key_ciphertext),
+        nonce_b64=str(repo.hmac_key_nonce),
+        kid=str(repo.hmac_key_kid),
+    )
+    aad = VaultAadContext(tenant_id=str(repo.tenant_id), purpose=f"repo-hmac:{repo.id}")
+    with zeroize_buffer(ctx.vault.decrypt(blob, aad)) as key_buf:
+        return verify_fleet_lock_hmac(
+            payload.fleet_lock,
+            provided,
+            key_buf,
+            raw_payload_b64=payload.cosign_payload_b64,
+        )
+
+
+async def _verify_fleet_hmac_sidecar(
+    session: AsyncSession,
+    ctx: IngestContext,
+    repo: Repository,
+    payload: FleetLockIngestIn,
+) -> bool:
+    try:
+        return _verify_fleet_hmac_with_key(repo, ctx, payload)
+    except FleetLockValidationError as exc:
+        await write_worm_audit(
+            session,
+            ctx.auth,
+            AuditWriteInput(
+                resource_name=repo.slug,
+                action="fleet_lock.ingest",
+                outcome="REJECTED",
+                details={"reason": str(exc)[:200]},
+            ),
+        )
+        await session.commit()
+        raise
+
+
 async def ingest_fleet_lock(
     session: AsyncSession,
     ctx: IngestContext,
     payload: FleetLockIngestIn,
 ) -> FleetLockIngestOut:
-    """Ingest fleet.lock.json and update certified fleet digest and drift count."""
+    """Ingest canonical v1.0 fleet.lock.json, verify HMAC/Cosign, and record drift."""
     assert_service_role(ctx.auth, INGEST_ROLES)
     repo = await _load_repo_by_slug(session, ctx.auth.tenant_id, payload.repo_slug)
     drift = evaluate_fleet_lock(payload.fleet_lock, payload.baseline_digests)
+    hmac_verified = await _verify_fleet_hmac_sidecar(session, ctx, repo, payload)
     cosign_res = await _verify_cosign_sidecar(
         session,
         ctx,
@@ -399,7 +471,7 @@ async def ingest_fleet_lock(
                 "fleet_version": drift.fleet_version,
                 "fleet_lock_sha256": drift.fleet_lock_sha256,
                 "drift_count": drift.drift_count,
-                "deprecated_format": drift.deprecated_format,
+                "hmac_verified": hmac_verified,
                 "cosign_status": cosign_res.status.value,
             },
         ),
@@ -412,8 +484,8 @@ async def ingest_fleet_lock(
         images_count=drift.images_count,
         drift_count=drift.drift_count,
         drifted_images=drift.drifted_images,
-        deprecated_format=drift.deprecated_format,
         certified_at=drift.certified_at,
+        hmac_verified=hmac_verified,
         cosign_status=cosign_res.status.value,
         cosign_bundle_sha256=cosign_res.bundle_sha256,
     )

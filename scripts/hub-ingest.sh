@@ -30,6 +30,9 @@ Options:
   --token-file <path>            Path to chmod 0600 file containing Bearer API token
   --docker-network <name>        Optional Docker network name (default: host)
   --dry-run                      Validate files and compute deterministic Idempotency-Key without HTTP POST
+  --json                         Emit deterministic compact ANSI-free JSON (default client format; QA-AI-TOKEN-ECON-01)
+  --limit <N>                    Cap results array entries in JSON output (default: 20)
+  --full                         Disable --limit truncation in JSON output
   -h, --help                     Show this help message and exit
 
 Exit codes:
@@ -96,6 +99,8 @@ main() {
   local token_file=""
   local docker_network="host"
   local dry_run="0"
+  local json_limit=""
+  local json_full="0"
 
   if [[ $# -eq 0 ]]; then
     usage
@@ -172,6 +177,17 @@ main() {
         dry_run="1"
         shift
         ;;
+      --json)
+        shift
+        ;;
+      --limit)
+        json_limit="${2:-}"
+        shift 2
+        ;;
+      --full)
+        json_full="1"
+        shift
+        ;;
       *)
         echo "Error: unknown argument '$1'" >&2
         return 2
@@ -222,6 +238,14 @@ main() {
 
   if [[ "${strip_snippets}" == "1" ]]; then
     PY_ARGS+=(--strip-snippets)
+  fi
+
+  if [[ -n "${json_limit}" ]]; then
+    PY_ARGS+=(--limit "${json_limit}")
+  fi
+
+  if [[ "${json_full}" == "1" ]]; then
+    PY_ARGS+=(--full)
   fi
 
   if [[ "${dry_run}" == "1" ]]; then

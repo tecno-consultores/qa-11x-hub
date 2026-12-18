@@ -6,7 +6,7 @@
 set -euo pipefail
 
 readonly DEFAULT_NAMESPACE="sinfallas"
-readonly DEFAULT_VERSION="1.0.0"
+readonly DEFAULT_VERSION="1.2.0"
 readonly DEFAULT_PLATFORMS="linux/amd64,linux/arm64"
 
 usage() {
@@ -17,7 +17,7 @@ Builds and optionally publishes multi-arch (linux/amd64,linux/arm64) Docker Hub 
 qa-11x-hub (api and web) strictly from a local operator workstation under QA-GIT-GATE-01.
 
 Options:
-  --version <semver>      Release version tag (default: 1.0.0)
+  --version <semver>      Release version tag (default: 1.2.0)
   --namespace <org>       Docker Hub namespace (default: sinfallas)
   --platforms <list>      Target OCI platforms (default: linux/amd64,linux/arm64)
   --dry-run               Validate Dockerfiles, prod Compose pins, and print buildx commands (no push)
@@ -61,6 +61,10 @@ validate_prod_compose() {
   fi
   if grep -Eq "placeholder_migrator_password_change_me|cGxhY2Vob2xkZXItdmF1bHQta2V5LTMyLWJ5dGVzISE=" "${compose_file}"; then
     echo "Error: docker-compose.prod.yml must not embed placeholder secrets" >&2
+    return 1
+  fi
+  if grep -Eq -- "--forwarded-allow-ips[[:space:]=]+['\"]?\\*" "${compose_file}"; then
+    echo "Error: docker-compose.prod.yml must not use wildcard '*' in --forwarded-allow-ips" >&2
     return 1
   fi
   local unpinned

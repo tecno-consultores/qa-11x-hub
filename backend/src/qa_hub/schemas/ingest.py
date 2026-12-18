@@ -70,6 +70,7 @@ class FleetLockIngestIn(StrictSchema):
     repo_slug: str = Field(min_length=3, max_length=180)
     fleet_lock: dict[str, Any]
     baseline_digests: dict[str, str] | None = None
+    fleet_hmac: str | None = Field(default=None, max_length=512)
     cosign_bundle: dict[str, Any] | None = None
     cosign_payload_b64: str | None = Field(default=None, max_length=131_072)
 
@@ -84,8 +85,8 @@ class FleetLockIngestOut(StrictSchema):
     images_count: int
     drift_count: int
     drifted_images: list[str]
-    deprecated_format: bool = False
     certified_at: str | None = None
+    hmac_verified: bool = False
     cosign_status: str = "UNSIGNED"
     cosign_bundle_sha256: str | None = None
 

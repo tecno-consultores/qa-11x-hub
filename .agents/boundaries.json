@@ -1,0 +1,49 @@
+{
+  "rules_sets": [
+    {
+      "kind": "layers",
+      "root": "backend/src/qa_hub",
+      "layers": [
+        "api",
+        "services",
+        "domain",
+        "schemas"
+      ]
+    },
+    {
+      "kind": "forbidden",
+      "rules": [
+        {
+          "source": "backend/src/qa_hub/domain",
+          "forbidden": [
+            "backend/src/qa_hub/api",
+            "backend/src/qa_hub/services",
+            "backend/src/qa_hub/db"
+          ]
+        },
+        {
+          "source": "backend/src/qa_hub/schemas",
+          "forbidden": [
+            "backend/src/qa_hub/api",
+            "backend/src/qa_hub/services",
+            "backend/src/qa_hub/db"
+          ]
+        },
+        {
+          "source": "backend/src/qa_hub/security",
+          "forbidden": [
+            "backend/src/qa_hub/api",
+            "backend/src/qa_hub/services"
+          ]
+        },
+        {
+          "source": "backend/src/qa_hub/db",
+          "forbidden": [
+            "backend/src/qa_hub/api",
+            "backend/src/qa_hub/services"
+          ]
+        }
+      ]
+    }
+  ]
+}

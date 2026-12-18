@@ -203,7 +203,7 @@ services:
       timeout: 3s
       retries: 12
       start_period: 20s
-    command: bash -c 'UV_OFF=""; if [ "$${QA_OFFLINE:-0}" = "1" ]; then UV_OFF="--offline"; fi; uv sync --frozen --all-extras $$UV_OFF -q && DATABASE_URL="$$MIGRATION_DATABASE_URL" /tmp/qa-venv/bin/alembic upgrade head && /tmp/qa-venv/bin/python -m qa_hub.bootstrap && exec /tmp/qa-venv/bin/uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000'
+    command: bash -c 'UV_OFF=""; if [ "$${QA_OFFLINE:-0}" = "1" ]; then UV_OFF="--offline"; fi; uv sync --frozen --all-extras $$UV_OFF -q && DATABASE_URL="$$MIGRATION_DATABASE_URL" /tmp/qa-venv/bin/alembic upgrade head && /tmp/qa-venv/bin/python -m qa_hub.bootstrap && exec /tmp/qa-venv/bin/uvicorn qa_hub.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips "172.16.0.0/12,10.0.0.0/8,127.0.0.1"'
 
   qa-frontend:
     image: sinfallas/base-node-ionic:26@sha256:3349056a95914ff0d8ea2373ef21f9519d2350c5fbf14cbc99b5b87b1904ccf9

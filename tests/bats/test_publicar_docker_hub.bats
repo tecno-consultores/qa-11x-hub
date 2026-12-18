@@ -23,6 +23,7 @@ teardown() {
   run "${SCRIPT_PATH}" --help
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"Usage: publicar-docker-hub.sh"* ]]
+  [[ "${output}" == *"(default: 1.2.0)"* ]]
 
   run "${SCRIPT_PATH}" --bogus
   [ "${status}" -eq 2 ]
@@ -44,6 +45,13 @@ teardown() {
 }
 
 @test "REQ-006: executes local --dry-run without --push and supports explicit local --push" {
+  run "${SCRIPT_PATH}" --dry-run
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"[dry-run]"* ]]
+  [[ "${output}" == *"sinfallas/qa-11x-hub-api:1.2.0"* ]]
+  [[ "${output}" == *"sinfallas/qa-11x-hub-web:1.2.0"* ]]
+  [[ "${output}" != *"--push"* ]]
+
   run "${SCRIPT_PATH}" --dry-run --version 0.3.0 --namespace sinfallas --platforms linux/amd64,linux/arm64
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"[dry-run]"* ]]
@@ -75,5 +83,9 @@ teardown() {
 
   printf 'services:\n  api:\n    image: sinfallas/qa-11x-hub-api:0.3.0\n' >"${TEST_TMP}/unpinned.yml"
   run validate_prod_compose "${TEST_TMP}/unpinned.yml"
+  [ "${status}" -eq 1 ]
+
+  printf 'services:\n  api:\n    image: sinfallas/qa-11x-hub-api:1.2.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n    command: uvicorn qa_hub.main:app --proxy-headers --forwarded-allow-ips "*"\n' >"${TEST_TMP}/wildcard.yml"
+  run validate_prod_compose "${TEST_TMP}/wildcard.yml"
   [ "${status}" -eq 1 ]
 }

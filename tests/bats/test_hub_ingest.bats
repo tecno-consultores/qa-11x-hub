@@ -161,3 +161,20 @@ teardown() {
   [[ "${output}" == *"--cosign-bundle /in/sidecar.cosign.bundle"* ]]
   [[ "${output}" == *"--network none"* ]]
 }
+
+@test "L-02 (QA-AI-TOKEN-ECON-01): supports --json, --limit, and --full compact JSON controls" {
+  run "${SCRIPT_PATH}" --help
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--json"* ]]
+  [[ "${output}" == *"--limit"* ]]
+  [[ "${output}" == *"--full"* ]]
+
+  run "${SCRIPT_PATH}" \
+    --hub-url http://127.0.0.1:8080 \
+    --repo-slug tecno-consultores/qa-11x-hub \
+    --attestation "${TEST_TMP}/att.json" \
+    --json --limit 5 --full --dry-run
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--limit 5"* ]]
+  [[ "${output}" == *"--full"* ]]
+}

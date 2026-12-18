@@ -21,6 +21,7 @@ import pytest
 from conftest import InMemoryCache, make_vault_key_b64
 from httpx import ASGITransport, AsyncClient
 
+from qa_hub.api.deps import _resolve_client_id
 from qa_hub.config import Settings, validate_production_secrets
 from qa_hub.db.models import (
     ApiToken,
@@ -843,3 +844,120 @@ async def test_req_005_strict_json_middleware_prod_and_invalid() -> None:
                 content=b"",
             )
             assert r_empty.status_code in (400, 401, 422)
+
+
+async def test_h04_proxy_forwarded_rate_limit_isolation_and_spoof_guard() -> None:
+    """H-04: Per-client-IP 429 isolation behind trusted Nginx CIDR & anti-spoofing."""
+    settings = Settings(
+        APP_ENV="development",
+        HUB_FORWARDED_ALLOW_IPS="172.16.0.0/12, 10.0.0.0/8, 127.0.0.1, *, bad-cidr",
+    )
+
+    def _mock_req(peer: str | None, xff: str = "") -> MagicMock:
+        req = MagicMock()
+        req.client = MagicMock(host=peer) if peer is not None else None
+        req.headers = {"x-forwarded-for": xff} if xff else {}
+        return req
+
+    assert _resolve_client_id(_mock_req(None), settings) == "unknown"
+    assert _resolve_client_id(_mock_req("172.18.0.5"), settings) == "172.18.0.5"
+    assert (
+        _resolve_client_id(_mock_req("172.18.0.5", "198.51.100.10"), settings)
+        == "198.51.100.10"
+    )
+    assert (
+        _resolve_client_id(
+            _mock_req("172.18.0.5", "203.0.113.1, 198.51.100.10"), settings
+        )
+        == "198.51.100.10"
+    )
+    assert (
+        _resolve_client_id(_mock_req("172.18.0.5", "10.0.1.9, 172.18.0.2"), settings)
+        == "10.0.1.9"
+    )
+    assert (
+        _resolve_client_id(_mock_req("172.18.0.5", "not-an-ip, ::zzz"), settings)
+        == "172.18.0.5"
+    )
+    assert (
+        _resolve_client_id(_mock_req("203.0.113.77", "198.51.100.99"), settings)
+        == "203.0.113.77"
+    )
+
+    with pytest.raises(ValueError, match="HUB_FORWARDED_ALLOW_IPS"):
+        validate_production_secrets(
+            Settings(
+                APP_ENV="production",
+                HUB_VAULT_KEY=make_vault_key_b64("w"),
+                DATABASE_URL="postgresql+asyncpg://app_runtime_user:real_strong_secret@postgres:5432/qa_hub_db",
+                MIGRATION_DATABASE_URL="",
+                POSTGRES_PASSWORD="",
+                HUB_FORWARDED_ALLOW_IPS="*",
+            )
+        )
+
+    app = _make_http_app("auditor", rate_limit_max=2)
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(
+            transport=ASGITransport(app=app, client=("172.18.0.10", 8080)),
+            base_url="http://test",
+        ) as proxy_client:
+            hdr_a = {"X-Forwarded-For": "198.51.100.10"}
+            hdr_b = {"X-Forwarded-For": "198.51.100.20"}
+            assert (
+                await proxy_client.get("/api/v1/repositories", headers=hdr_a)
+            ).status_code == 401
+            assert (
+                await proxy_client.get("/api/v1/repositories", headers=hdr_a)
+            ).status_code == 401
+            r_blocked = await proxy_client.get("/api/v1/repositories", headers=hdr_a)
+            assert r_blocked.status_code == 429
+            assert "Retry-After" in r_blocked.headers
+
+            # Spoofing an earlier IP in X-Forwarded-For must NOT bypass IP A's 429
+            r_spoof = await proxy_client.get(
+                "/api/v1/repositories",
+                headers={"X-Forwarded-For": "203.0.113.5, 198.51.100.10"},
+            )
+            assert r_spoof.status_code == 429
+
+            # Distinct client IP B behind the same Nginx proxy is NOT blocked
+            with patch(
+                "qa_hub.api.repositories.list_repositories",
+                new=AsyncMock(return_value=[]),
+            ):
+                r_ip_b_auth = await proxy_client.get(
+                    "/api/v1/repositories",
+                    headers={
+                        **hdr_b,
+                        "Authorization": "Bearer fake-auditor-token-1234",
+                    },
+                )
+            assert r_ip_b_auth.status_code == 200
+            r_ip_b_unauth = await proxy_client.get(
+                "/api/v1/repositories", headers=hdr_b
+            )
+            assert r_ip_b_unauth.status_code == 401
+
+        # Untrusted direct peer cannot spoof X-Forwarded-For to dodge 429
+        async with AsyncClient(
+            transport=ASGITransport(app=app, client=("203.0.113.88", 443)),
+            base_url="http://test",
+        ) as direct_client:
+            assert (
+                await direct_client.get(
+                    "/api/v1/repositories",
+                    headers={"X-Forwarded-For": "198.51.100.31"},
+                )
+            ).status_code == 401
+            assert (
+                await direct_client.get(
+                    "/api/v1/repositories",
+                    headers={"X-Forwarded-For": "198.51.100.32"},
+                )
+            ).status_code == 401
+            r_direct_429 = await direct_client.get(
+                "/api/v1/repositories",
+                headers={"X-Forwarded-For": "198.51.100.33"},
+            )
+            assert r_direct_429.status_code == 429

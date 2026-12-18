@@ -3,7 +3,7 @@
 // Playwright Screenplay + @axe-core/playwright WCAG 2.1 AA E2E suite (dark & light parity at 1280x720).
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   Actor,
   AuthenticateWithToken,
@@ -17,12 +17,79 @@ import {
 const AUDITOR_TOKEN = process.env.HUB_E2E_TOKEN ?? 'fake-hub-owner-token-11x-qa';
 const SEEDED_REPO_SLUG = process.env.HUB_E2E_REPO_SLUG ?? 'tecno-consultores/qa-11x-hub';
 
+interface BoxRect {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
 function isPlainHttpCoopNotice(text: string): boolean {
   return text.includes('Cross-Origin-Opener-Policy header has been ignored');
 }
 
+function collectPageErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !isPlainHttpCoopNotice(msg.text())) {
+      errors.push(msg.text());
+    }
+  });
+  page.on('pageerror', (err) => errors.push(err.message));
+  return errors;
+}
+
+async function assertTrendsPanelSvgRendered(
+  page: Page,
+  expectedWindow: '30d' | '90d'
+): Promise<void> {
+  await expect(page.getByRole('heading', { name: /Analítica de Tendencias/i })).toBeVisible();
+  const svg = page
+    .locator(`section.trends-section svg.trend-svg[role="img"][aria-label*="${expectedWindow}"]`)
+    .first();
+  await expect(svg).toBeVisible();
+  const box = await svg.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.width ?? 0).toBeGreaterThan(0);
+  expect(box?.height ?? 0).toBeGreaterThan(0);
+  expect(await svg.locator('circle').count()).toBeGreaterThan(0);
+}
+
+function rectsOverlap(a: BoxRect, b: BoxRect): boolean {
+  const horiz = a.left < b.right - 1 && a.right > b.left + 1;
+  const vert = a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  return horiz && vert;
+}
+
+function assertRectDisjointFromRest(current: BoxRect, rest: readonly BoxRect[]): void {
+  for (const other of rest) {
+    expect(rectsOverlap(current, other)).toBe(false);
+  }
+}
+
+async function assertElementsWithinViewportWithoutOverlap(
+  page: Page,
+  selector: string,
+  maxRightPx: number
+): Promise<void> {
+  const rects = await page.locator(selector).evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    })
+  );
+  expect(rects.length).toBeGreaterThan(0);
+  for (const rect of rects) {
+    expect(rect.left).toBeGreaterThanOrEqual(0);
+    expect(rect.right).toBeLessThanOrEqual(maxRightPx + 1);
+  }
+  rects.forEach((current, idx) => {
+    assertRectDisjointFromRest(current, rects.slice(idx + 1));
+  });
+}
+
 test.describe('QA-11X Hub Executive Portal (Screenplay + WCAG 2.1 AA)', () => {
-  test('authenticates in-memory, verifies dark & light WCAG 2.1 AA (0 violations), dual refresh, and repo detail', async ({
+  test('authenticates in-memory, verifies dark & light WCAG 2.1 AA (0 violations), TrendsPanel SVG, dual refresh, and repo detail', async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -30,13 +97,7 @@ test.describe('QA-11X Hub Executive Portal (Screenplay + WCAG 2.1 AA)', () => {
       colorScheme: 'dark',
     });
     const page = await context.newPage();
-    const consoleErrors: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() === 'error' && !isPlainHttpCoopNotice(msg.text())) {
-        consoleErrors.push(msg.text());
-      }
-    });
-    page.on('pageerror', (err) => consoleErrors.push(err.message));
+    const consoleErrors = collectPageErrors(page);
 
     try {
       const auditor = new Actor('ExecutiveAuditor').whoCanBrowse(page);
@@ -68,9 +129,12 @@ test.describe('QA-11X Hub Executive Portal (Screenplay + WCAG 2.1 AA)', () => {
       const storageCount = await page.evaluate(() => localStorage.length + sessionStorage.length);
       expect(storageCount).toBe(0);
 
-      // 3. Verify dark theme active, zero horizontal overflow, and 0 WCAG 2.1 AA violations
+      // 3. Verify dark theme active, zero horizontal overflow, TrendsPanel SVG, and 0 WCAG 2.1 AA violations
       expect(await auditor.asks(new CurrentThemeAttribute())).toBe('dark');
       expect(await auditor.asks(new HorizontalOverflowPixels())).toBe(0);
+      await assertTrendsPanelSvgRendered(page, '30d');
+      await page.getByRole('button', { name: '90d' }).click();
+      await assertTrendsPanelSvgRendered(page, '90d');
       const darkAxe = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -106,6 +170,53 @@ test.describe('QA-11X Hub Executive Portal (Screenplay + WCAG 2.1 AA)', () => {
       expect(consoleErrors).toEqual([]);
     } finally {
       await context.close();
+    }
+  });
+
+  test('renders TrendsPanel SVG cleanly on 360x800 mobile viewport with zero overflow or control overlap', async ({
+    browser,
+  }) => {
+    const mobileCtx = await browser.newContext({
+      viewport: { width: 360, height: 800 },
+      colorScheme: 'dark',
+    });
+    const page = await mobileCtx.newPage();
+    const consoleErrors = collectPageErrors(page);
+
+    try {
+      const auditor = new Actor('MobileAuditor').whoCanBrowse(page);
+      await auditor.attemptsTo(new AuthenticateWithToken(AUDITOR_TOKEN));
+      await expect(
+        page.getByRole('heading', { name: /Tablero Ejecutivo DevSecOps/i })
+      ).toBeVisible();
+      await assertTrendsPanelSvgRendered(page, '30d');
+
+      const layout = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
+      expect(await auditor.asks(new HorizontalOverflowPixels())).toBe(0);
+
+      await assertElementsWithinViewportWithoutOverlap(
+        page,
+        'section.trends-section svg.trend-svg[role="img"]',
+        360
+      );
+      await assertElementsWithinViewportWithoutOverlap(
+        page,
+        '.app-header .header-actions button',
+        360
+      );
+      await assertElementsWithinViewportWithoutOverlap(page, '.window-toggle-group button', 360);
+
+      const mobileAxe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(mobileAxe.violations).toEqual([]);
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      await mobileCtx.close();
     }
   });
 

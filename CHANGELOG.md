@@ -8,6 +8,10 @@ All notable changes to `qa-11x-hub` are documented in this file following [Keep 
 ## [Unreleased]
 
 ### Added
+- **Wave 5.5 Stabilization (`v1.2.1`, `C-02`, `H-03`, `H-04`, `M-05`, `M-07`, `L-02`):**
+  - Enabled direct fail-closed server-side Cosign verification (zero extra DB column), `.hmac` verification on `fleet.lock.json`, curve-matched DSSE hash selection, and retired `LegacyFleetLockSchema` (`C-02`).
+  - Hardened production deployment (`docker-compose.prod.yml` KeyDB ACL + `internal: true`, `frontend/Dockerfile` non-root `USER 101` + `read_only`, `uvicorn --proxy-headers`, Nginx `429` test, `+6` Karate v1.2.0 scenarios, live PG17 RLS & Playwright `TrendsPanel` SVG/360px tests) (`H-04`).
+  - Activated L08 Mutation Testing (`mutmut` `qa-mutation` target + `backend/tests/test_mutation_hardening.unit.py`, **`MSI=92.32%`** across `cosign.py`, `attestation.py`, `rbac.py`), added `lefthook.yml`, `.agents/boundaries.json`, bilingual `{backend,frontend}/README.{md,es.md}`, CALM `QA-11X v3.23`, and `--json`/`--limit`/`--full` on `scripts/hub-ingest.sh` (`53/53` Pytest `98.41%`, `12/12` BATS `99.12%` kcov, `qa-lab` `0.05s`, Graphify AST `2,052` nodes / `0` violations).
 - **Mandate #5 — Strict AI Token Economy (`QA-AI-TOKEN-ECON-01`, `scripts/hub_ingest_client.py`, `tests/lab/verify_lab.py`):**
   - Switched `hub_ingest_client.py` stdout to compact minified, ANSI-free JSON (`PASS <= 2 KB`) with bounded `results` truncation (`--limit` default `20`, `--full` opt-in, `truncated: true`, `remaining: N`, `FAIL <= 8 KB`).
   - Added automated offline `QA-AI-TOKEN-ECON-01` assertions (`PASS <= 2 KB`, massive `FAIL <= 8 KB`, `0` ANSI, `llms.txt <= 4 KB`, `AGENTS.md <= 8 KB`) to `tests/lab/verify_lab.py`.
